@@ -353,12 +353,15 @@ export function SurahReader({
               variant="outline"
               size="lg"
               onClick={toggleFullSurahAudio}
+              className="gap-2 pr-4 pl-2 py-6 rounded-full"
             >
-              {playingAyat === "full" ? (
-                <RiPauseFill aria-hidden="true" data-icon="inline-start" />
-              ) : (
-                <RiPlayFill aria-hidden="true" data-icon="inline-start" />
-              )}
+              <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                {playingAyat === "full" ? (
+                  <RiPauseFill aria-hidden="true" className="size-4" />
+                ) : (
+                  <RiPlayFill aria-hidden="true" className="size-4" />
+                )}
+              </span>
               {playingAyat === "full" ? "Jeda Murottal Surat" : "Putar Surat Penuh"}
             </Button>
           </div>
