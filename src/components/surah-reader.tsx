@@ -209,6 +209,8 @@ export function SurahReader({
           <MobileSurahSidebar
             allSurahs={allSurahs}
             currentSurahNumber={surah.nomor}
+            currentSurahName={surah.namaLatin}
+            totalVerses={surah.jumlahAyat}
           />
 
           <div className="hidden sm:flex sm:items-center sm:gap-2">
@@ -227,11 +229,11 @@ export function SurahReader({
                 aria-label="Pilih dan cari surat"
                 className="w-56 [&>input:not(:focus)]:text-ellipsis"
               />
-              <ComboboxContent>
+              <ComboboxContent className="rounded-md">
                 <ComboboxEmpty>Surat tidak ditemukan.</ComboboxEmpty>
-                <ComboboxList>
+                <ComboboxList className="rounded-md">
                   {(item: ComboboxOption) => (
-                    <ComboboxItem key={item.value} value={item}>
+                    <ComboboxItem key={item.value} value={item} className="rounded-md">
                       {item.label}
                     </ComboboxItem>
                   )}
@@ -257,11 +259,11 @@ export function SurahReader({
                 aria-label="Pilih dan cari ayat"
                 className="w-36 shrink-0"
               />
-              <ComboboxContent>
+              <ComboboxContent className="rounded-md">
                 <ComboboxEmpty>Ayat tidak ditemukan.</ComboboxEmpty>
-                <ComboboxList>
+                <ComboboxList className="rounded-md">
                   {(item: ComboboxOption) => (
-                    <ComboboxItem key={item.value} value={item}>
+                    <ComboboxItem key={item.value} value={item} className="rounded-md">
                       {item.label}
                     </ComboboxItem>
                   )}
