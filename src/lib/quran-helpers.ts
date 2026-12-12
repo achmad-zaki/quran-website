@@ -12,22 +12,6 @@ export interface SurahSummary {
   arti: string;
 }
 
-export interface ShowcaseVerse {
-  nomorAyat: number;
-  teksArab: string;
-  teksLatin: string;
-  teksIndonesia: string;
-  audioUrl: string;
-}
-
-export interface ShowcaseSurah {
-  nomor: number;
-  nama: string;
-  namaLatin: string;
-  jumlahAyat: number;
-  verses: ShowcaseVerse[];
-}
-
 export interface SurahReaderVerse {
   nomorAyat: number;
   teksArab: string;
@@ -76,6 +60,23 @@ export function parseSurahNumber(raw: string): number | null {
   const num = Number(raw.trim());
   if (!Number.isInteger(num) || num < 1 || num > 114) return null;
   return num;
+}
+
+export function filterSurahs(
+  surahs: SurahSummary[],
+  query: string,
+  tempatTurun: "semua" | "Mekah" | "Madinah" = "semua"
+): SurahSummary[] {
+  const q = query.trim().toLowerCase();
+  return surahs.filter((s) => {
+    if (tempatTurun !== "semua" && s.tempatTurun !== tempatTurun) return false;
+    if (!q) return true;
+    return (
+      s.namaLatin.toLowerCase().includes(q) ||
+      s.arti.toLowerCase().includes(q) ||
+      String(s.nomor) === q
+    );
+  });
 }
 
 const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];

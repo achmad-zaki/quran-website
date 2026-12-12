@@ -25,7 +25,6 @@ import {
 import { useTheme } from "next-themes";
 import { useAyatSearch } from "@/components/hero-ayat-search";
 import { ReadingSettings } from "@/components/reading-settings";
-import { BrandLogo } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -56,6 +55,26 @@ const MOBILE_SHEET_SPRING = {
 } as const;
 
 const MAX_DIALOG_RESULTS = 6;
+
+function BrandLogo({ href = "/" }: { href?: string }) {
+  return (
+    <Link
+      href={href}
+      className="group inline-flex flex-col items-start gap-0.5 leading-none"
+    >
+      <span
+        dir="rtl"
+        lang="ar"
+        className="font-arabic text-2xl font-bold tracking-normal text-primary transition-opacity group-hover:opacity-85"
+      >
+        نُورُ القُرْآن
+      </span>
+      <span className="text-[10px] font-semibold tracking-[0.28em] text-muted-foreground uppercase">
+        Nurul Quran
+      </span>
+    </Link>
+  );
+}
 
 export function FloatingNavbar({
   variant = "floating",

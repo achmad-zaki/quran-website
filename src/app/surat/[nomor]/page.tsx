@@ -24,7 +24,12 @@ export async function generateMetadata({
     return { title: "Surat Tidak Ditemukan — Nurul Quran" };
   }
 
-  const surah = await getCachedSuratDetail(parsed);
+  let surah = null;
+  try {
+    surah = await getCachedSuratDetail(parsed);
+  } catch {
+    return { title: `Surat ${parsed} — Nurul Quran` };
+  }
   if (!surah) {
     return { title: `Surat ${parsed} — Nurul Quran` };
   }
@@ -46,7 +51,7 @@ async function SurahReaderSection({
 
   const [surah, allSurahs] = await Promise.all([
     getCachedSuratDetail(parsed),
-    getCachedAllSurat(),
+    getCachedAllSurat().catch(() => []),
   ]);
   if (!surah) {
     notFound();

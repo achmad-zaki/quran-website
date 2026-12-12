@@ -4,7 +4,8 @@ import { HeroShowcase } from "@/components/hero-showcase";
 import { MihrabFeaturesSection } from "@/components/mihrab-features-section";
 import { SurahExplorer } from "@/components/surah-explorer";
 import { Button } from "@/components/ui/button";
-import { getCachedHomeData } from "@/lib/quran-data";
+import { getCachedAllSurat } from "@/lib/quran-data";
+import type { SurahSummary } from "@/lib/quran-helpers";
 import {
   RiArrowRightLine,
   RiQuestionLine
@@ -38,7 +39,12 @@ const FAQ_ITEMS: FaqItem[] = [
 ];
 
 export default async function Home() {
-  const { surahs } = await getCachedHomeData();
+  let surahs: SurahSummary[] = [];
+  try {
+    surahs = await getCachedAllSurat();
+  } catch {
+    // Upstream failure is handled per-request without poisoning the cache.
+  }
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">

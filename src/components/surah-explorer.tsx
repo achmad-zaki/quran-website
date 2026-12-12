@@ -7,7 +7,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import type { SurahSummary } from "@/lib/quran-helpers";
+import { filterSurahs, type SurahSummary } from "@/lib/quran-helpers";
 import { RiCloseLine, RiSearchLine } from "@remixicon/react";
 import Link from "next/link";
 import * as React from "react";
@@ -19,18 +19,10 @@ export function SurahExplorer({ surahs }: { surahs: SurahSummary[] }) {
   const [keyword, setKeyword] = React.useState("");
   const [showAll, setShowAll] = React.useState(false);
 
-  const filtered = React.useMemo(() => {
-    const q = keyword.trim().toLowerCase();
-    return surahs.filter((s) => {
-      if (filter !== "semua" && s.tempatTurun !== filter) return false;
-      if (!q) return true;
-      return (
-        s.namaLatin.toLowerCase().includes(q) ||
-        s.arti.toLowerCase().includes(q) ||
-        String(s.nomor) === q
-      );
-    });
-  }, [surahs, filter, keyword]);
+  const filtered = React.useMemo(
+    () => filterSurahs(surahs, keyword, filter),
+    [surahs, filter, keyword]
+  );
 
   const visible = showAll || keyword.trim() ? filtered : filtered.slice(0, 12);
 

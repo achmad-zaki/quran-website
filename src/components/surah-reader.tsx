@@ -92,10 +92,14 @@ export function SurahReader({
   );
 
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => {
     return () => {
       audioRef.current?.pause();
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
     };
   }, []);
 
@@ -125,10 +129,11 @@ export function SurahReader({
     };
     audio.onerror = () => setPlayingAyat(null);
 
+    const qariId = readingQari.get();
     audio.src =
-      verse.audio[readingQari.get()] ??
+      verse.audio[qariId] ??
       verse.audio[DEFAULT_QARI] ??
-      buildAyatAudioUrl(surah.nomor, nomorAyat);
+      buildAyatAudioUrl(surah.nomor, nomorAyat, qariId);
     void audio.play().catch(() => setPlayingAyat(null));
     setPlayingAyat(nomorAyat);
   }
@@ -169,7 +174,10 @@ export function SurahReader({
     try {
       await navigator.clipboard.writeText(text);
       setCopiedAyat(nomorAyat);
-      setTimeout(() => setCopiedAyat(null), 1800);
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => setCopiedAyat(null), 1800);
     } catch {
       // Ignore clipboard errors in restricted contexts.
     }

@@ -7,7 +7,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import type { SurahSummary } from "@/lib/quran-helpers";
+import { filterSurahs, type SurahSummary } from "@/lib/quran-helpers";
 import { cn } from "@/lib/utils";
 import { RiCloseLine, RiMenuLine, RiSearchLine } from "@remixicon/react";
 import Link from "next/link";
@@ -35,16 +35,10 @@ export function MobileSurahSidebar({
   const [ayatSearch, setAyatSearch] = React.useState("");
   const closeButtonRef = React.useRef<HTMLButtonElement>(null);
 
-  const filteredSurahs = React.useMemo(() => {
-    const query = surahSearch.trim().toLowerCase();
-    if (!query) return allSurahs;
-    return allSurahs.filter(
-      (s) =>
-        s.namaLatin.toLowerCase().includes(query) ||
-        s.arti.toLowerCase().includes(query) ||
-        String(s.nomor).includes(query)
-    );
-  }, [allSurahs, surahSearch]);
+  const filteredSurahs = React.useMemo(
+    () => filterSurahs(allSurahs, surahSearch),
+    [allSurahs, surahSearch]
+  );
 
   const filteredVerses = React.useMemo(() => {
     const query = ayatSearch.trim();
