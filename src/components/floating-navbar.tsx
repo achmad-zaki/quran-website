@@ -362,7 +362,7 @@ export function FloatingNavbar({
   return (
     <>
       {variant === "sticky" ? (
-        <header className="sticky top-0 z-40 flex h-16 w-full items-center border-b border-border/60 bg-card/90 px-4 backdrop-blur-md sm:px-6">
+        <header className="relative z-40 flex h-16 w-full items-center border-b border-border/60 bg-card/90 px-4 backdrop-blur-md sm:px-6">
           {navbarContent}
         </header>
       ) : (

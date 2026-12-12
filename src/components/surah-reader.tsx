@@ -1,5 +1,6 @@
 "use client";
 
+import { MobileSurahSidebar } from "@/components/mobile-surah-sidebar";
 import { Button } from "@/components/ui/button";
 import {
   Combobox,
@@ -31,6 +32,7 @@ import {
   RiPauseFill,
   RiPlayFill,
 } from "@remixicon/react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -193,7 +195,7 @@ export function SurahReader({
 
     const observer = new ResizeObserver(() => {
       const lineHeight = parseFloat(getComputedStyle(description).lineHeight);
-      setDescriptionOverflows(description.scrollHeight > lineHeight * 3 + 1);
+      setDescriptionOverflows(description.scrollHeight > lineHeight * 4 + 1);
     });
     observer.observe(description);
     return () => observer.disconnect();
@@ -202,8 +204,14 @@ export function SurahReader({
   return (
     <div className="flex w-full flex-col" style={{ "--reading-scale": scale } as React.CSSProperties}>
       {/* Sticky Reader Toolbar */}
-      <div className="sticky top-16 z-20 w-full border-b border-border/80 bg-card/95 backdrop-blur-md">
+      <div className="sticky top-0 z-20 w-full border-b border-border/80 bg-card/95 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-5xl items-center gap-1.5 px-3 py-3 sm:gap-2 sm:px-6 max-sm:[&>[data-slot=input-group]]:h-11 max-sm:[&_[data-align=inline-end]]:pr-1 max-sm:[&_[data-slot=input-group-control]]:pl-2 max-sm:[&_[data-slot=input-group-control]]:text-sm">
+          <MobileSurahSidebar
+            allSurahs={allSurahs}
+            currentSurahNumber={surah.nomor}
+          />
+
+          <div className="hidden sm:flex sm:items-center sm:gap-2">
             <Combobox
               items={surahOptions}
               value={currentSurahOption}
@@ -217,9 +225,9 @@ export function SurahReader({
               <ComboboxInput
                 placeholder="Pilih surat..."
                 aria-label="Pilih dan cari surat"
-                className="min-w-0 flex-1 sm:w-56 sm:flex-none [&>input:not(:focus)]:text-ellipsis"
+                className="w-56 [&>input:not(:focus)]:text-ellipsis"
               />
-              <ComboboxContent className="max-sm:w-56">
+              <ComboboxContent>
                 <ComboboxEmpty>Surat tidak ditemukan.</ComboboxEmpty>
                 <ComboboxList>
                   {(item: ComboboxOption) => (
@@ -247,7 +255,7 @@ export function SurahReader({
               <ComboboxInput
                 placeholder="Ayat"
                 aria-label="Pilih dan cari ayat"
-                className="w-26 shrink-0 sm:w-36"
+                className="w-36 shrink-0"
               />
               <ComboboxContent>
                 <ComboboxEmpty>Ayat tidak ditemukan.</ComboboxEmpty>
@@ -260,21 +268,22 @@ export function SurahReader({
                 </ComboboxList>
               </ComboboxContent>
             </Combobox>
+          </div>
 
-            {surah.suratSelanjutnya && (
-              <Button asChild className="ml-auto max-sm:h-11 max-sm:px-2">
-                <Link
-                  href={`/surat/${surah.suratSelanjutnya.nomor}`}
-                  aria-label={`Lanjut ke ${surah.suratSelanjutnya.namaLatin}`}
-                >
-                  Lanjut
-                  <span className="hidden sm:inline">
-                    ke {surah.suratSelanjutnya.namaLatin}
-                  </span>
-                  <RiArrowRightLine aria-hidden="true" data-icon="inline-end" />
-                </Link>
-              </Button>
-            )}
+          {surah.suratSelanjutnya && (
+            <Button asChild className="ml-auto" size="lg">
+              <Link
+                href={`/surat/${surah.suratSelanjutnya.nomor}`}
+                aria-label={`Lanjut ke ${surah.suratSelanjutnya.namaLatin}`}
+              >
+                Lanjut
+                <span className="inline">
+                  ke {surah.suratSelanjutnya.namaLatin}
+                </span>
+                <RiArrowRightLine aria-hidden="true" data-icon="inline-end" />
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -309,7 +318,7 @@ export function SurahReader({
                 <p
                   id={descriptionId}
                   ref={descriptionRef}
-                  className={cn(!descriptionExpanded && "max-md:line-clamp-3")}
+                  className={cn(!descriptionExpanded && "line-clamp-4")}
                 >
                   {cleanDescription}
                 </p>
@@ -318,7 +327,7 @@ export function SurahReader({
                     type="button"
                     variant="link"
                     size="sm"
-                    className="min-h-10 px-0 md:hidden"
+                    className="px-0 max-md:min-h-10"
                     aria-controls={descriptionId}
                     aria-expanded={descriptionExpanded}
                     onClick={() => setExpandedDescription(descriptionExpanded ? null : surah.nomor)}
@@ -347,18 +356,32 @@ export function SurahReader({
 
         {/* Bismillah header for surahs other than Al-Fatihah (1) and At-Taubah (9) */}
         {surah.nomor !== 1 && surah.nomor !== 9 && (
-          <p
-            dir="rtl"
-            lang="ar"
-            className="text-center font-arabic text-[length:calc(1.5rem*var(--reading-scale))] leading-snug text-foreground sm:text-[length:calc(1.875rem*var(--reading-scale))]"
-          >
-            بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ
-          </p>
+          <div className="flex flex-col items-center gap-2 py-1 text-center">
+            <Image
+              src="/images/Black Arabic Calligraphy on Transparent Background.png"
+              alt="Bismillahirrahmanirrahim"
+              width={2170}
+              height={725}
+              className="h-auto w-56 sm:w-72 dark:hidden"
+              priority
+            />
+            <Image
+              src="/images/Elegant White Bismillah Calligraphy.png"
+              alt="Bismillahirrahmanirrahim"
+              width={2172}
+              height={724}
+              className="hidden h-auto w-56 sm:w-72 dark:block"
+              priority
+            />
+            <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Dengan Nama Allah Yang Maha Pengasih dan Maha Penyayang
+            </p>
+          </div>
         )}
 
-      {/* Verse List */}
-      <div className="flex flex-col divide-y divide-border/70">
-        {surah.verses.map((verse) => {
+        {/* Verse List */}
+        <div className="flex flex-col divide-y divide-border/70">
+          {surah.verses.map((verse) => {
             const isPlaying = playingAyat === verse.nomorAyat;
             const isCopied = copiedAyat === verse.nomorAyat;
             const isTafsirOpen =
@@ -369,7 +392,7 @@ export function SurahReader({
                 key={verse.nomorAyat}
                 id={`ayat-${verse.nomorAyat}`}
                 className={cn(
-                  "flex scroll-mt-40 flex-col gap-4 py-7 transition-colors sm:py-8",
+                  "flex scroll-mt-24 flex-col gap-4 py-7 transition-colors sm:py-8",
                   isPlaying && "bg-accent/35 -mx-4 rounded-md px-4 sm:-mx-5 sm:px-5"
                 )}
               >
@@ -446,59 +469,59 @@ export function SurahReader({
               </article>
             );
           })}
-      </div>
+        </div>
 
-      {/* Previous / Next Surah Navigation */}
-      <nav
-        aria-label="Navigasi antar surat"
-        className="grid gap-4 border-t border-border/70 pt-6 sm:grid-cols-2"
-      >
-        {surah.suratSebelumnya ? (
-          <Link
-            href={`/surat/${surah.suratSebelumnya.nomor}`}
-            className="group flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/40"
-          >
-            <div className="flex items-center gap-3">
-              <RiArrowLeftLine className="size-5 text-muted-foreground transition-transform group-hover:-translate-x-0.5 group-hover:text-primary" />
-              <div>
-                <p className="text-xs text-muted-foreground">Surat Sebelumnya</p>
-                <p className="font-semibold text-foreground group-hover:text-primary">
-                  {surah.suratSebelumnya.nomor}.{" "}
-                  {surah.suratSebelumnya.namaLatin}
-                </p>
+        {/* Previous / Next Surah Navigation */}
+        <nav
+          aria-label="Navigasi antar surat"
+          className="grid gap-4 border-t border-border/70 pt-6 sm:grid-cols-2"
+        >
+          {surah.suratSebelumnya ? (
+            <Link
+              href={`/surat/${surah.suratSebelumnya.nomor}`}
+              className="group flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/40"
+            >
+              <div className="flex items-center gap-3">
+                <RiArrowLeftLine className="size-5 text-muted-foreground transition-transform group-hover:-translate-x-0.5 group-hover:text-primary" />
+                <div>
+                  <p className="text-xs text-muted-foreground">Surat Sebelumnya</p>
+                  <p className="font-semibold text-foreground group-hover:text-primary">
+                    {surah.suratSebelumnya.nomor}.{" "}
+                    {surah.suratSebelumnya.namaLatin}
+                  </p>
+                </div>
               </div>
-            </div>
-            <span dir="rtl" lang="ar" className="font-arabic text-xl text-primary">
-              {surah.suratSebelumnya.nama}
-            </span>
-          </Link>
-        ) : (
-          <div />
-        )}
+              <span dir="rtl" lang="ar" className="font-arabic text-xl text-primary">
+                {surah.suratSebelumnya.nama}
+              </span>
+            </Link>
+          ) : (
+            <div />
+          )}
 
-        {surah.suratSelanjutnya && (
-          <Link
-            href={`/surat/${surah.suratSelanjutnya.nomor}`}
-            className="group flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/40 sm:text-right"
-          >
-            <span dir="rtl" lang="ar" className="font-arabic text-xl text-primary">
-              {surah.suratSelanjutnya.nama}
-            </span>
-            <div className="flex items-center gap-3">
-              <div>
-                <p className="text-xs text-muted-foreground">
-                  Surat Selanjutnya
-                </p>
-                <p className="font-semibold text-foreground group-hover:text-primary">
-                  {surah.suratSelanjutnya.nomor}.{" "}
-                  {surah.suratSelanjutnya.namaLatin}
-                </p>
+          {surah.suratSelanjutnya && (
+            <Link
+              href={`/surat/${surah.suratSelanjutnya.nomor}`}
+              className="group flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/40 sm:text-right"
+            >
+              <span dir="rtl" lang="ar" className="font-arabic text-xl text-primary">
+                {surah.suratSelanjutnya.nama}
+              </span>
+              <div className="flex items-center gap-3">
+                <div>
+                  <p className="text-xs text-muted-foreground">
+                    Surat Selanjutnya
+                  </p>
+                  <p className="font-semibold text-foreground group-hover:text-primary">
+                    {surah.suratSelanjutnya.nomor}.{" "}
+                    {surah.suratSelanjutnya.namaLatin}
+                  </p>
+                </div>
+                <RiArrowRightLine className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
               </div>
-              <RiArrowRightLine className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-            </div>
-          </Link>
-        )}
-      </nav>
+            </Link>
+          )}
+        </nav>
       </div>
     </div>
   );
