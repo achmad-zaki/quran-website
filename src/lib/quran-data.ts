@@ -42,11 +42,7 @@ export async function getCachedSuratDetail(
 
   if (nomor < 1 || nomor > 114) return null;
 
-  const { surat, tafsir } = await quran.getSuratWithTafsir(nomor);
-  const tafsirMap = new Map<number, string>();
-  for (const item of tafsir?.tafsir ?? []) {
-    tafsirMap.set(item.ayat, item.teks);
-  }
+  const surat = await quran.getSurat(nomor);
 
   const toAdjacent = (
     ref: typeof surat.suratSebelumnya
@@ -75,9 +71,22 @@ export async function getCachedSuratDetail(
       teksLatin: a.teksLatin,
       teksIndonesia: a.teksIndonesia,
       audio: Object.fromEntries(Object.entries(a.audio)),
-      tafsir: tafsirMap.get(a.nomorAyat),
     })),
     suratSebelumnya: toAdjacent(surat.suratSebelumnya),
     suratSelanjutnya: toAdjacent(surat.suratSelanjutnya),
   };
+}
+
+export async function getCachedSuratTafsir(nomor: number): Promise<Map<number, string> | null> {
+  "use cache";
+
+  const tafsir = await quran.getTafsir(nomor).catch(() => null);
+  if (!tafsir?.tafsir?.length) {
+    // A temporary tafsir outage must not be cached alongside the surat.
+    cacheLife("seconds");
+    return null;
+  }
+
+  cacheLife("days");
+  return new Map(tafsir.tafsir.map((item) => [item.ayat, item.teks]));
 }

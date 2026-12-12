@@ -18,7 +18,6 @@ export interface SurahReaderVerse {
   teksLatin: string;
   teksIndonesia: string;
   audio: Record<string, string>;
-  tafsir?: string;
 }
 
 export interface SurahAdjacentRef {
@@ -53,6 +52,26 @@ export const QARI_OPTIONS: QariOption[] = [
 
 export function getQariList(): QariOption[] {
   return QARI_OPTIONS;
+}
+
+const QARI_CDN_FOLDERS: Record<string, string> = {
+  "01": "Abdullah-Al-Juhany",
+  "02": "Abdul-Muhsin-Al-Qasim",
+  "03": "Abdurrahman-as-Sudais",
+  "04": "Ibrahim-Al-Dossari",
+  "05": "Misyari-Rasyid-Al-Afasi",
+  "06": "Yasser-Al-Dosari",
+};
+
+export function buildAyatAudioUrl(
+  idSurat: number,
+  nomorAyat: number,
+  qariId = "05"
+): string {
+  const s = String(idSurat).padStart(3, "0");
+  const a = String(nomorAyat).padStart(3, "0");
+  const folder = QARI_CDN_FOLDERS[qariId] ?? QARI_CDN_FOLDERS["05"];
+  return `https://cdn.equran.id/audio-partial/${folder}/${s}${a}.mp3`;
 }
 
 export function parseSurahNumber(raw: string): number | null {

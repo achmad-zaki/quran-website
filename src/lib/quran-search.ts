@@ -1,4 +1,5 @@
 import { EQuran } from "equran";
+import { buildAyatAudioUrl } from "./quran-helpers.ts";
 
 export const quran = new EQuran();
 
@@ -28,40 +29,22 @@ export interface AyatSearchResponse {
   mode: "referensi" | "semantik" | "surat";
   results: AyatSearchItem[];
   surahs?: SurahSearchItem[];
+  semanticUnavailable?: true;
 }
+
+const AYAT_REF_PATTERN = /^(?:qs\.?\s*)?(-?\d+)\s*[:.]\s*(-?\d+)$/i;
+const SURAH_PREFIX = /^(?:surat|surah|qs\.?)\s+/i;
 
 export function parseAyatRef(
   input: string
 ): { surat: number; ayat: number } | null {
-  const match = input
-    .trim()
-    .match(/^(?:qs\.?\s*)?(\d{1,3})\s*[:.]\s*(\d{1,3})$/i);
-  if (!match) return null;
+  const match = input.trim().match(AYAT_REF_PATTERN);
+  if (!match || match[1].length > 3 || match[2].length > 3) return null;
 
   const surat = Number(match[1]);
   const ayat = Number(match[2]);
   if (surat < 1 || surat > 114 || ayat < 1) return null;
   return { surat, ayat };
-}
-
-const QARI_CDN_FOLDERS: Record<string, string> = {
-  "01": "Abdullah-Al-Juhany",
-  "02": "Abdul-Muhsin-Al-Qasim",
-  "03": "Abdurrahman-as-Sudais",
-  "04": "Ibrahim-Al-Dossari",
-  "05": "Misyari-Rasyid-Al-Afasi",
-  "06": "Yasser-Al-Dosari",
-};
-
-export function buildAyatAudioUrl(
-  idSurat: number,
-  nomorAyat: number,
-  qariId = "05"
-): string {
-  const s = String(idSurat).padStart(3, "0");
-  const a = String(nomorAyat).padStart(3, "0");
-  const folder = QARI_CDN_FOLDERS[qariId] ?? QARI_CDN_FOLDERS["05"];
-  return `https://cdn.equran.id/audio-partial/${folder}/${s}${a}.mp3`;
 }
 
 interface VectorApiHit {
@@ -79,6 +62,10 @@ interface VectorApiHit {
 
 function normalizeSurahText(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function normalizeExactName(value: string): string {
+  return value.toLowerCase().normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 function stripArabicPrefix(normalized: string): string {
@@ -110,7 +97,7 @@ export function matchSurahsByName(
 ): SurahSearchItem[] {
   const cleaned = rawQuery
     .trim()
-    .replace(/^(?:surat|surah|qs\.?)\s+/i, "");
+    .replace(SURAH_PREFIX, "");
   const normQuery = normalizeSurahText(cleaned);
   if (normQuery.length < 3) return [];
   const bareQuery = stripArabicPrefix(normQuery);
@@ -153,6 +140,10 @@ export function matchSurahsByName(
     .map((item) => item.surah);
 }
 
+function summarizeSurah({ nomor, nama, namaLatin, arti, jumlahAyat, tempatTurun }: SurahSearchItem): SurahSearchItem {
+  return { nomor, nama, namaLatin, arti, jumlahAyat, tempatTurun };
+}
+
 export async function searchAyat(rawQuery: string): Promise<AyatSearchResponse> {
   const query = rawQuery.trim();
   if (!query) {
@@ -160,6 +151,10 @@ export async function searchAyat(rawQuery: string): Promise<AyatSearchResponse> 
   }
 
   const ref = parseAyatRef(query);
+  if (!ref && AYAT_REF_PATTERN.test(query)) {
+    return { query, mode: "referensi", results: [] };
+  }
+
   if (ref) {
     const surah = await quran.getSurat(ref.surat);
     const found = surah.ayat.find((item) => item.nomorAyat === ref.ayat);
@@ -185,32 +180,33 @@ export async function searchAyat(rawQuery: string): Promise<AyatSearchResponse> 
     };
   }
 
+  const surahRequested = SURAH_PREFIX.test(query);
+  const surahQuery = query.replace(SURAH_PREFIX, "");
+  let suggestions: SurahSearchItem[] | undefined;
   try {
-    const directMatches = await quran.searchSurat(query);
-    const matchedSurahs =
-      directMatches.length > 0
-        ? directMatches
-        : matchSurahsByName(query, await quran.getAllSurat());
+    const directMatches = await quran.searchSurat(surahQuery);
+    const exactName = normalizeExactName(surahQuery);
+    const candidates = directMatches.length > 0 ? directMatches : await quran.getAllSurat();
+    const exactMatches = candidates.filter(({ nama, namaLatin }) =>
+      exactName !== "" && (normalizeExactName(namaLatin) === exactName || normalizeExactName(nama) === exactName)
+    );
+    const matchedSurahs = exactMatches.length > 0 ? exactMatches
+      : directMatches.length > 0 ? directMatches : matchSurahsByName(surahQuery, candidates);
 
-    if (matchedSurahs.length > 0) {
+    if (surahRequested || exactMatches.length > 0) {
       return {
         query,
         mode: "surat",
         results: [],
-        surahs: matchedSurahs.slice(0, 6).map((s) => ({
-          nomor: s.nomor,
-          nama: s.nama,
-          namaLatin: s.namaLatin,
-          arti: s.arti,
-          jumlahAyat: s.jumlahAyat,
-          tempatTurun: s.tempatTurun,
-        })),
+        surahs: matchedSurahs.slice(0, 6).map(summarizeSurah),
       };
     }
-  } catch {
-    // Continue to semantic search if surah search fails.
+    suggestions = matchedSurahs.slice(0, 6).map(summarizeSurah);
+  } catch (error) {
+    if (surahRequested) throw error;
   }
 
+  let vectorError: Error | undefined;
   try {
     const res = await fetch("https://equran.id/api/vector", {
       method: "POST",
@@ -219,51 +215,45 @@ export async function searchAyat(rawQuery: string): Promise<AyatSearchResponse> 
       signal: AbortSignal.timeout(8000),
     });
 
-    if (res.ok) {
-      const json = (await res.json()) as { hasil?: VectorApiHit[] };
-      const hits = (json.hasil ?? [])
-        .filter((h) => h.data?.id_surat && h.data?.nomor_ayat && h.data?.teks_arab)
-        .map((h) => {
-          const d = h.data!;
-          const idSurat = d.id_surat!;
-          const nomorAyat = d.nomor_ayat!;
-          return {
-            idSurat,
-            namaSurat: d.nama_surat ?? `Surat ${idSurat}`,
-            namaSuratArab: d.nama_surat_arab ?? "",
-            nomorAyat,
-            teksArab: d.teks_arab!,
-            teksLatin: d.teks_latin ?? "",
-            terjemahanId: d.terjemahan_id ?? "",
-            audioUrl: buildAyatAudioUrl(idSurat, nomorAyat),
-            skor: h.skor,
-          };
-        });
+    if (!res.ok) throw new Error(`Vector API returned HTTP ${res.status}`);
 
-      if (hits.length > 0) {
-        return { query, mode: "semantik", results: hits };
-      }
+    const json = (await res.json()) as { hasil?: VectorApiHit[] } | null;
+    if (!Array.isArray(json?.hasil)) throw new Error("Invalid vector API response");
+
+    const hits = json.hasil
+      .filter((h) => h.data?.id_surat && h.data?.nomor_ayat && h.data?.teks_arab)
+      .map((h) => {
+        const d = h.data!;
+        const idSurat = d.id_surat!;
+        const nomorAyat = d.nomor_ayat!;
+        return {
+          idSurat,
+          namaSurat: d.nama_surat ?? `Surat ${idSurat}`,
+          namaSuratArab: d.nama_surat_arab ?? "",
+          nomorAyat,
+          teksArab: d.teks_arab!,
+          teksLatin: d.teks_latin ?? "",
+          terjemahanId: d.terjemahan_id ?? "",
+          audioUrl: buildAyatAudioUrl(idSurat, nomorAyat),
+          skor: h.skor,
+        };
+      });
+
+    if (hits.length > 0) {
+      return { query, mode: "semantik", results: hits, ...(suggestions?.length && { surahs: suggestions }) };
     }
-  } catch {
-    // Fallback to surah name/meaning search when vector API times out or hits rate limit.
+  } catch (error) {
+    vectorError = new Error("Semantic search failed", { cause: error });
   }
 
-  const matchedSurahs = (await quran.searchSurat(query)).slice(0, 6);
-  if (matchedSurahs.length === 0) {
-    return { query, mode: "semantik", results: [] };
-  }
+  suggestions ??= (await quran.searchSurat(surahQuery)).slice(0, 6).map(summarizeSurah);
+  if (vectorError && !suggestions.length) throw vectorError;
 
   return {
     query,
-    mode: "surat",
+    mode: "semantik",
     results: [],
-    surahs: matchedSurahs.map((s) => ({
-      nomor: s.nomor,
-      nama: s.nama,
-      namaLatin: s.namaLatin,
-      arti: s.arti,
-      jumlahAyat: s.jumlahAyat,
-      tempatTurun: s.tempatTurun,
-    })),
+    ...(suggestions.length && { surahs: suggestions }),
+    ...(vectorError && { semanticUnavailable: true }),
   };
 }

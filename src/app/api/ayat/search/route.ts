@@ -5,15 +5,27 @@ const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 30;
 const RATE_LIMIT_MAX_KEYS = 1000;
 
-// In-memory per-instance rate limit; pair with edge/proxy rate limiting at higher scale.
+// Best-effort per-instance limiter; only trusts platform-verified proxy headers.
+// Multi-instance deployments should also enforce rate limiting at the ingress/edge.
 const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
 
-function getClientIp(request: NextRequest): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0]?.trim() || "unknown";
+function getTrustedClientIp(request: NextRequest): string | null {
+  if (process.env.VERCEL === "1") {
+    const vercelIp = request.headers.get("x-vercel-forwarded-for");
+    if (vercelIp) {
+      return vercelIp.split(",")[0]?.trim() || null;
+    }
   }
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
+
+  if (process.env.TRUST_PROXY === "true") {
+    const forwarded = request.headers.get("x-forwarded-for");
+    if (forwarded) {
+      return forwarded.split(",")[0]?.trim() || null;
+    }
+    return request.headers.get("x-real-ip")?.trim() || null;
+  }
+
+  return null;
 }
 
 function checkRateLimit(ip: string, now = Date.now()): number | null {
@@ -45,7 +57,8 @@ function checkRateLimit(ip: string, now = Date.now()): number | null {
 }
 
 export async function GET(request: NextRequest) {
-  const retryAfter = checkRateLimit(getClientIp(request));
+  const clientIp = getTrustedClientIp(request);
+  const retryAfter = clientIp ? checkRateLimit(clientIp) : null;
   if (retryAfter !== null) {
     return NextResponse.json(
       { error: "Terlalu banyak permintaan. Silakan coba beberapa saat lagi." },
@@ -73,13 +86,13 @@ export async function GET(request: NextRequest) {
     const data = await searchAyat(q);
     return NextResponse.json(data, {
       headers: {
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+        "Cache-Control": data.semanticUnavailable ? "no-store" : "public, s-maxage=300, stale-while-revalidate=600",
       },
     });
   } catch {
     return NextResponse.json(
       { error: "Gagal mengambil data ayat. Silakan coba beberapa saat lagi." },
-      { status: 502 }
+      { status: 502, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

@@ -13,9 +13,9 @@ import {
   RiPauseFill,
   RiPlayFill,
   RiSearchLine,
+  RiTimeLine,
 } from "@remixicon/react";
 import {
-  AnimatePresence,
   motion,
   useMotionValueEvent,
   useScroll,
@@ -23,15 +23,17 @@ import {
   useTransform,
 } from "motion/react";
 import { useTheme } from "next-themes";
-import { useAyatSearch } from "@/components/hero-ayat-search";
+import { SurahSearchSuggestions, useAyatSearch } from "@/components/hero-ayat-search";
 import { ReadingSettings } from "@/components/reading-settings";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   InputGroup,
@@ -45,13 +47,6 @@ const SCROLL_SPRING = {
   stiffness: 220,
   damping: 30,
   mass: 0.7,
-} as const;
-
-const MOBILE_SHEET_SPRING = {
-  type: "spring",
-  stiffness: 320,
-  damping: 34,
-  mass: 0.85,
 } as const;
 
 const MAX_DIALOG_RESULTS = 6;
@@ -78,8 +73,10 @@ function BrandLogo({ href = "/" }: { href?: string }) {
 
 export function FloatingNavbar({
   variant = "floating",
+  prayerScheduleActive = false,
 }: {
   variant?: "floating" | "sticky";
+  prayerScheduleActive?: boolean;
 }) {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -90,6 +87,11 @@ export function FloatingNavbar({
   const dark = mounted && resolvedTheme === "dark";
 
   const search = useAyatSearch();
+
+  function changeSearchOpen(open: boolean) {
+    if (!open) search.stopMedia();
+    setSearchOpen(open);
+  }
 
   const { scrollY } = useScroll();
   const rawProgress = useTransform(scrollY, [0, 72], [0, 1]);
@@ -127,22 +129,6 @@ export function FloatingNavbar({
     };
   }, []);
 
-  React.useEffect(() => {
-    if (!searchOpen || isTabletOrDesktop) return;
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSearchOpen(false);
-    };
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [searchOpen, isTabletOrDesktop]);
-
   const toggleTheme = (checked: boolean) => {
     setTheme(checked ? "dark" : "light");
   };
@@ -162,7 +148,6 @@ export function FloatingNavbar({
           <RiSearchLine />
         </InputGroupAddon>
         <InputGroupInput
-          autoFocus
           type="text"
           value={search.query}
           onChange={(e) => search.setQuery(e.target.value)}
@@ -226,14 +211,16 @@ export function FloatingNavbar({
         </div>
       )}
 
-      {!search.loading && !search.error && search.response && (
+      {!search.loading && search.response && (
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-1 md:max-h-[50vh]">
-          {search.response.mode === "surat" ? (
+          {search.error ? null : search.response.mode === "surat" && visibleSurahs.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Surat yang dicari tidak ditemukan.</p>
+          ) : search.response.mode === "surat" ? (
             visibleSurahs.map((surah) => (
               <Link
                 key={surah.nomor}
                 href={`/surat/${surah.nomor}`}
-                onClick={() => setSearchOpen(false)}
+                onClick={() => changeSearchOpen(false)}
                 className="flex items-center justify-between gap-3 rounded-md border border-border bg-background/60 p-3 transition-colors hover:border-primary/40 hover:bg-accent/50"
               >
                 <div className="flex items-center gap-3">
@@ -266,7 +253,9 @@ export function FloatingNavbar({
             <div className="flex flex-col items-center gap-2 rounded-md bg-secondary/50 px-4 py-8 text-center">
               <RiBookOpenLine className="size-7 text-primary" />
               <p className="text-sm font-medium text-foreground">
-                Belum ada hasil untuk &ldquo;{search.query}&rdquo;.
+                {search.response.mode === "referensi"
+                  ? <>Surat atau ayat untuk referensi &ldquo;{search.response.query}&rdquo; tidak ditemukan.</>
+                  : <>Belum ada hasil untuk &ldquo;{search.query}&rdquo;.</>}
               </p>
               <Button
                 size="xs"
@@ -328,7 +317,7 @@ export function FloatingNavbar({
                       <Button asChild variant="secondary" size="xs">
                         <Link
                           href={`/surat/${item.idSurat}#ayat-${item.nomorAyat}`}
-                          onClick={() => setSearchOpen(false)}
+                          onClick={() => changeSearchOpen(false)}
                         >
                           <span>Baca</span>
                           <RiArrowRightLine data-icon="inline-end" />
@@ -352,6 +341,9 @@ export function FloatingNavbar({
               );
             })
           )}
+          {search.response.mode === "semantik" && !!search.response.surahs?.length && (
+            <SurahSearchSuggestions surahs={search.response.surahs} onSelect={() => changeSearchOpen(false)} />
+          )}
         </div>
       )}
     </div>
@@ -362,24 +354,31 @@ export function FloatingNavbar({
       <BrandLogo />
 
       <div className="flex items-center gap-1.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={() => setSearchOpen(true)}
-          aria-label="Cari ayat atau surat"
-          className="rounded-full"
-        >
-          <RiSearchLine />
-        </Button>
+        <DialogTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Cari ayat atau surat"
+            className="rounded-full"
+          >
+            <RiSearchLine aria-hidden="true" />
+          </Button>
+        </DialogTrigger>
 
+        <Button asChild variant={prayerScheduleActive ? "secondary" : "ghost"} className="rounded-full max-md:size-9 max-md:p-0">
+          <Link href="/jadwal-sholat" aria-label="Jadwal Sholat" aria-current={prayerScheduleActive ? "page" : undefined}>
+            <RiTimeLine data-icon="inline-start" aria-hidden="true" />
+            <span className="hidden md:inline">Jadwal Sholat</span>
+          </Link>
+        </Button>
         <ReadingSettings mobile={!isTabletOrDesktop} dark={dark} onThemeChange={toggleTheme} />
       </div>
     </div>
   );
 
   return (
-    <>
+    <Dialog open={searchOpen} onOpenChange={changeSearchOpen}>
       {variant === "sticky" ? (
         <header className="relative z-40 flex h-16 w-full items-center border-b border-border/60 bg-card/90 px-4 backdrop-blur-md sm:px-6">
           {navbarContent}
@@ -411,71 +410,28 @@ export function FloatingNavbar({
         </motion.header>
       )}
 
-      {/* Tablet & Desktop: Shadcn Dialog */}
-      {isTabletOrDesktop && (
-        <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
-          <DialogContent className="top-20 translate-y-0 rounded-md sm:top-24 sm:max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>Cari Ayat atau Surat</DialogTitle>
-              <DialogDescription>
-                Ketik makna ayat, referensi surat:ayat (mis. 2:255), atau nama
-                surat.
-              </DialogDescription>
-            </DialogHeader>
-            {searchBody}
-          </DialogContent>
-        </Dialog>
-      )}
-
-      {/* Mobile: Motion Bottom-Up Sheet */}
-      <AnimatePresence>
-        {!isTabletOrDesktop && searchOpen && (
-          <div className="fixed inset-0 z-50 md:hidden">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={() => setSearchOpen(false)}
-              className="fixed inset-0 bg-black/80 backdrop-blur-xs"
-            />
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="mobile-search-title"
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={MOBILE_SHEET_SPRING}
-              className="fixed inset-0 flex h-dvh flex-col gap-4 bg-popover p-5 text-sm text-popover-foreground"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex flex-col gap-1">
-                  <h2
-                    id="mobile-search-title"
-                    className="font-heading text-base leading-none font-medium"
-                  >
-                    Cari Ayat atau Surat
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    Ketik makna ayat, surat:ayat (2:255), atau nama surat.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => setSearchOpen(false)}
-                  aria-label="Tutup pencarian"
-                >
-                  <RiCloseLine />
-                </Button>
-              </div>
-              {searchBody}
-            </motion.div>
-          </div>
+      <DialogContent
+        showCloseButton={false}
+        className={cn(
+          "translate-y-0 rounded-md sm:max-w-2xl md:top-24",
+          "max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:flex max-md:h-dvh max-md:max-w-none max-md:translate-x-0 max-md:flex-col max-md:gap-4 max-md:rounded-none max-md:p-5",
+          "max-md:data-open:slide-in-from-bottom-full max-md:data-open:zoom-in-100 max-md:data-closed:slide-out-to-bottom-full max-md:data-closed:zoom-out-100",
+          "motion-reduce:transition-none motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none",
         )}
-      </AnimatePresence>
-    </>
+      >
+        <DialogHeader className="pr-9">
+          <DialogTitle>Cari Ayat atau Surat</DialogTitle>
+          <DialogDescription>
+            Ketik makna ayat, referensi surat:ayat (mis. 2:255), atau nama surat.
+          </DialogDescription>
+        </DialogHeader>
+        {searchBody}
+        <DialogClose asChild>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Tutup pencarian" className="absolute top-4 right-4">
+            <RiCloseLine aria-hidden="true" />
+          </Button>
+        </DialogClose>
+      </DialogContent>
+    </Dialog>
   );
 }

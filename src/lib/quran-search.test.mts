@@ -1,14 +1,13 @@
 import { afterEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildAyatAudioUrl,
   matchSurahsByName,
   parseAyatRef,
   quran,
   searchAyat,
   type SurahSearchItem,
 } from "./quran-search.ts";
-import { filterSurahs, parseSurahNumber, QARI_OPTIONS } from "./quran-helpers.ts";
+import { buildAyatAudioUrl, filterSurahs, parseSurahNumber, QARI_OPTIONS } from "./quran-helpers.ts";
 
 describe("parseAyatRef", () => {
   it("parses standard surah:ayat format", () => {
@@ -132,6 +131,19 @@ describe("searchAyat", () => {
     assert.deepEqual(res, { query: "", mode: "semantik", results: [] });
   });
 
+  it("keeps invalid verse references out of semantic and surah-name search", async () => {
+    const getSurat = mock.method(quran, "getSurat", async () => { throw new Error("Unexpected lookup"); });
+    const searchSurat = mock.method(quran, "searchSurat", async () => []);
+    const vectorSearch = mock.method(globalThis, "fetch", async () => { throw new Error("Unexpected lookup"); });
+
+    for (const query of ["2:0", "115:1", "0:1", "QS. 2:-1", "2:1000"]) {
+      assert.deepEqual(await searchAyat(query), { query, mode: "referensi", results: [] });
+    }
+    assert.equal(getSurat.mock.callCount(), 0);
+    assert.equal(searchSurat.mock.callCount(), 0);
+    assert.equal(vectorSearch.mock.callCount(), 0);
+  });
+
   it("resolves surah:ayat references via quran.getSurat", async () => {
     mock.method(quran, "getSurat", async () => ({
       nomor: 2,
@@ -155,7 +167,7 @@ describe("searchAyat", () => {
     assert.equal(res.results[0]?.nomorAyat, 255);
   });
 
-  it("falls back to matchSurahsByName when searchSurat returns empty", async () => {
+  it("only shows a misspelled surah as a suggestion unless explicitly requested", async () => {
     mock.method(quran, "searchSurat", async () => []);
     mock.method(quran, "getAllSurat", async () => [
       {
@@ -167,15 +179,24 @@ describe("searchAyat", () => {
         tempatTurun: "Mekah",
       },
     ]);
+    const vectorSearch = mock.method(globalThis, "fetch", async () => Response.json({ hasil: [] }));
 
     const res = await searchAyat("yasing");
-    assert.equal(res.mode, "surat");
+    assert.equal(res.mode, "semantik");
     assert.equal(res.surahs?.[0]?.nomor, 36);
+    for (const query of ["Yasin", "يٰسٓ", "surat yasing"]) {
+      const exact = await searchAyat(query);
+      assert.equal(exact.mode, "surat");
+      assert.equal(exact.surahs?.[0]?.nomor, 36);
+    }
+    assert.equal(vectorSearch.mock.callCount(), 1);
   });
 
-  it("queries vector API for semantic search and maps hits", async () => {
+  it("returns semantic hits for rahmat alongside the fuzzy Ar-Rahman suggestion", async () => {
     mock.method(quran, "searchSurat", async () => []);
-    mock.method(quran, "getAllSurat", async () => []);
+    mock.method(quran, "getAllSurat", async () => [
+      { nomor: 55, nama: "الرحمن", namaLatin: "Ar-Rahman", arti: "Maha Pengasih", jumlahAyat: 78, tempatTurun: "Madinah" },
+    ]);
     mock.method(globalThis, "fetch", async () =>
       new Response(
         JSON.stringify({
@@ -198,17 +219,38 @@ describe("searchAyat", () => {
       )
     );
 
-    const res = await searchAyat("sabar menghadapi ujian");
+    const res = await searchAyat("rahmat");
     assert.equal(res.mode, "semantik");
     assert.equal(res.results.length, 1);
     assert.equal(res.results[0]?.idSurat, 2);
     assert.equal(res.results[0]?.nomorAyat, 153);
+    assert.equal(res.surahs?.[0]?.nomor, 55);
   });
 
-  it("returns empty semantic results when vector API fails and no surah matches", async () => {
+  it("keeps suggestions available without reporting an empty semantic search during an outage", async () => {
+    mock.method(quran, "searchSurat", async () => [
+      { nomor: 114, nama: "الناس", namaLatin: "An-Nas", arti: "Manusia", jumlahAyat: 6, tempatTurun: "Mekah" },
+    ]);
+    mock.method(globalThis, "fetch", async () => new Response(null, { status: 503 }));
+
+    const res = await searchAyat("manusia");
+    assert.equal(res.mode, "semantik");
+    assert.equal(res.semanticUnavailable, true);
+    assert.equal(res.surahs?.[0]?.nomor, 114);
+  });
+
+  it("reports a semantic search failure when no fallback matches", async () => {
     mock.method(quran, "searchSurat", async () => []);
     mock.method(quran, "getAllSurat", async () => []);
     mock.method(globalThis, "fetch", async () => new Response("error", { status: 503 }));
+
+    await assert.rejects(searchAyat("topik tidak ada"), /Semantic search failed/);
+  });
+
+  it("returns empty results when the vector API succeeds without matches", async () => {
+    mock.method(quran, "searchSurat", async () => []);
+    mock.method(quran, "getAllSurat", async () => []);
+    mock.method(globalThis, "fetch", async () => Response.json({ hasil: [] }));
 
     const res = await searchAyat("topik tidak ada");
     assert.deepEqual(res, { query: "topik tidak ada", mode: "semantik", results: [] });

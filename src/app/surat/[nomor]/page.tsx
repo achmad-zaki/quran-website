@@ -3,6 +3,7 @@ import { SurahReader } from "@/components/surah-reader";
 import {
   getCachedAllSurat,
   getCachedSuratDetail,
+  getCachedSuratTafsir,
   parseSurahNumber,
 } from "@/lib/quran-data";
 import type { Metadata } from "next";
@@ -49,15 +50,16 @@ async function SurahReaderSection({
     notFound();
   }
 
-  const [surah, allSurahs] = await Promise.all([
+  const [surah, allSurahs, tafsir] = await Promise.all([
     getCachedSuratDetail(parsed),
     getCachedAllSurat().catch(() => []),
+    getCachedSuratTafsir(parsed),
   ]);
   if (!surah) {
     notFound();
   }
 
-  return <SurahReader surah={surah} allSurahs={allSurahs} />;
+  return <SurahReader surah={surah} allSurahs={allSurahs} tafsir={tafsir} />;
 }
 
 function SurahReaderFallback() {

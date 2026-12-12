@@ -14,7 +14,13 @@ import * as React from "react";
 
 type FilterType = "semua" | "Mekah" | "Madinah";
 
-export function SurahExplorer({ surahs }: { surahs: SurahSummary[] }) {
+export function SurahExplorer({
+  surahs,
+  loadFailed = false,
+}: {
+  surahs: SurahSummary[];
+  loadFailed?: boolean;
+}) {
   const [filter, setFilter] = React.useState<FilterType>("semua");
   const [keyword, setKeyword] = React.useState("");
   const [showAll, setShowAll] = React.useState(false);
@@ -69,9 +75,18 @@ export function SurahExplorer({ surahs }: { surahs: SurahSummary[] }) {
         </InputGroup>
       </div>
 
-      {visible.length === 0 ? (
+      {loadFailed ? (
+        <div
+          role="alert"
+          className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-destructive"
+        >
+          Gagal memuat daftar surat dari eQuran.id. Silakan muat ulang halaman beberapa saat lagi.
+        </div>
+      ) : visible.length === 0 ? (
         <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          Surat tidak ditemukan untuk filter &ldquo;{keyword}&rdquo;.
+          {keyword.trim()
+            ? `Surat tidak ditemukan untuk filter “${keyword}”.`
+            : "Tidak ada surat yang cocok dengan filter yang dipilih."}
         </div>
       ) : (
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">

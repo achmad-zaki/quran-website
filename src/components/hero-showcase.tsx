@@ -51,8 +51,6 @@ export function HeroShowcase() {
                 }}
                 onClear={search.clearSearch}
                 onVoice={search.toggleVoiceSearch}
-                onPickTopic={(topic) => void search.runSearch(topic)}
-                centered
               >
                 <HeroSearchResults
                   query={search.query}

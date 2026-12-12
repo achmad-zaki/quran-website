@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import type { AyatSearchItem, AyatSearchResponse } from "@/lib/quran-search";
+import { buildAyatAudioUrl } from "@/lib/quran-helpers";
+import type { AyatSearchItem, AyatSearchResponse, SurahSearchItem } from "@/lib/quran-search";
+import { DEFAULT_QARI, readingQari } from "@/lib/reading-preferences";
 import { cn } from "@/lib/utils";
 import {
   RiArrowRightLine,
@@ -18,20 +20,6 @@ import {
 import Link from "next/link";
 import * as React from "react";
 
-export const QUICK_TOPICS = [
-  { label: "Sabar menghadapi ujian", query: "sabar menghadapi ujian" },
-  { label: "Ayat Kursi (2:255)", query: "2:255" },
-  { label: "Ketenangan hati", query: "ketenangan hati" },
-  { label: "Rezeki & tawakkal", query: "rezeki dan tawakkal" },
-  { label: "Berbakti pada orang tua", query: "berbakti kepada orang tua" },
-];
-
-export const QURAN_SEARCH_EVENT = "quran:search";
-
-export function dispatchQuranSearch(query: string) {
-  window.dispatchEvent(new CustomEvent(QURAN_SEARCH_EVENT, { detail: query }));
-}
-
 export function useAyatSearch() {
   const [query, setQuery] = React.useState("");
   const [loading, setLoading] = React.useState(false);
@@ -43,8 +31,35 @@ export function useAyatSearch() {
 
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const abortRef = React.useRef<AbortController | null>(null);
-  const recognitionRef = React.useRef<{ stop: () => void } | null>(null);
+  const recognitionRef = React.useRef<{ stop: () => void; abort: () => void } | null>(null);
   const lastSearchedRef = React.useRef("");
+
+  const abortVoiceSearch = React.useCallback(() => {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    recognition?.abort();
+  }, []);
+
+  function stopMedia() {
+    audioRef.current?.pause();
+    setPlayingKey(null);
+    abortVoiceSearch();
+    setListening(false);
+  }
+
+  function resetSearchResults() {
+    lastSearchedRef.current = "";
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setResponse(null);
+    setError(null);
+    setLoading(false);
+  }
+
+  function updateQuery(value: string) {
+    if (value.trim() !== query.trim()) resetSearchResults();
+    setQuery(value);
+  }
 
   const runSearch = React.useCallback(async (raw: string) => {
     const trimmed = raw.trim();
@@ -58,6 +73,7 @@ export function useAyatSearch() {
     setQuery(trimmed);
     setLoading(true);
     setError(null);
+    setResponse(null);
 
     try {
       const res = await fetch(
@@ -65,14 +81,18 @@ export function useAyatSearch() {
         { signal: controller.signal }
       );
       const data = (await res.json()) as AyatSearchResponse & { error?: string };
+      if (controller.signal.aborted) return;
       if (!res.ok) {
         setError(data.error ?? "Pencarian gagal. Coba lagi.");
         setResponse(null);
       } else {
         setResponse(data);
+        if (data.semanticUnavailable) {
+          setError("Pencarian makna ayat belum tersedia. Silakan coba lagi.");
+        }
       }
-    } catch (err) {
-      if ((err as Error).name !== "AbortError") {
+    } catch {
+      if (!controller.signal.aborted) {
         setError("Tidak dapat terhubung ke layanan pencarian ayat.");
       }
     } finally {
@@ -84,40 +104,24 @@ export function useAyatSearch() {
 
   React.useEffect(() => {
     const trimmed = query.trim();
-    if (!trimmed) {
-      lastSearchedRef.current = "";
-      abortRef.current?.abort();
-      setResponse(null);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-
     if (trimmed.length < 2 || trimmed === lastSearchedRef.current) {
       return;
     }
 
     const timer = setTimeout(() => {
-      void runSearch(trimmed);
+      if (trimmed !== lastSearchedRef.current) void runSearch(trimmed);
     }, 350);
 
     return () => clearTimeout(timer);
   }, [query, runSearch]);
 
   React.useEffect(() => {
-    const handler = (event: Event) => {
-      const detail = (event as CustomEvent<string>).detail;
-      if (detail) {
-        void runSearch(detail);
-      }
-    };
-    window.addEventListener(QURAN_SEARCH_EVENT, handler);
     return () => {
-      window.removeEventListener(QURAN_SEARCH_EVENT, handler);
+      abortRef.current?.abort();
       audioRef.current?.pause();
-      recognitionRef.current?.stop();
+      abortVoiceSearch();
     };
-  }, [runSearch]);
+  }, [abortVoiceSearch]);
 
   const toggleAudio = (item: AyatSearchItem) => {
     const key = `${item.idSurat}:${item.nomorAyat}`;
@@ -133,7 +137,10 @@ export function useAyatSearch() {
       audioRef.current.onerror = () => setPlayingKey(null);
     }
 
-    audioRef.current.src = item.audioUrl;
+    const qariId = readingQari.get();
+    audioRef.current.src = qariId === DEFAULT_QARI
+      ? item.audioUrl
+      : buildAyatAudioUrl(item.idSurat, item.nomorAyat, qariId);
     void audioRef.current.play().catch(() => setPlayingKey(null));
     setPlayingKey(key);
   };
@@ -168,6 +175,7 @@ export function useAyatSearch() {
       onend: (() => void) | null;
       start: () => void;
       stop: () => void;
+      abort: () => void;
     };
 
     const win = window as unknown as {
@@ -187,6 +195,7 @@ export function useAyatSearch() {
     recognition.maxAlternatives = 1;
 
     recognition.onresult = (event) => {
+      if (recognitionRef.current !== recognition) return;
       const transcript = event.results[0]?.[0]?.transcript?.trim();
       if (transcript) {
         void runSearch(transcript);
@@ -194,11 +203,14 @@ export function useAyatSearch() {
     };
 
     recognition.onerror = () => {
+      if (recognitionRef.current !== recognition) return;
       setListening(false);
       setError("Tidak dapat mengakses mikrofon atau suara tidak terdengar.");
     };
 
     recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
       setListening(false);
     };
 
@@ -209,19 +221,15 @@ export function useAyatSearch() {
   };
 
   const clearSearch = () => {
-    lastSearchedRef.current = "";
-    abortRef.current?.abort();
+    resetSearchResults();
     setQuery("");
-    setResponse(null);
-    setError(null);
-    setLoading(false);
     audioRef.current?.pause();
     setPlayingKey(null);
   };
 
   return {
     query,
-    setQuery,
+    setQuery: updateQuery,
     loading,
     error,
     response,
@@ -232,11 +240,35 @@ export function useAyatSearch() {
     toggleAudio,
     copyAyat,
     toggleVoiceSearch,
+    stopMedia,
     clearSearch,
   };
 }
 
 const MAX_POPOVER_RESULTS = 6;
+
+export function SurahSearchSuggestions({
+  surahs,
+  onSelect,
+}: {
+  surahs: SurahSearchItem[];
+  onSelect?: () => void;
+}) {
+  return (
+    <nav aria-label="Saran surat" className="flex flex-col gap-2 border-t border-border pt-3">
+      <p className="text-sm font-medium">Saran surat</p>
+      <ul className="flex flex-wrap gap-2">
+        {surahs.map((surah) => (
+          <li key={surah.nomor}>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/surat/${surah.nomor}`} onClick={onSelect}>{surah.namaLatin}</Link>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
 
 export function HeroSearchBar({
   query,
@@ -254,8 +286,6 @@ export function HeroSearchBar({
   onSubmit: (e: React.FormEvent) => void;
   onClear: () => void;
   onVoice: () => void;
-  onPickTopic?: (topic: string) => void;
-  centered?: boolean;
   children?: React.ReactNode;
 }) {
   return (
@@ -438,7 +468,9 @@ export function HeroSearchResults({
             </Button>
           </div>
 
-          {response.mode === "surat" ? (
+          {response.mode === "surat" && visibleSurahs.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Surat yang dicari tidak ditemukan.</p>
+          ) : response.mode === "surat" ? (
             <div className="flex flex-col gap-2">
               {visibleSurahs.map((surah) => (
                 <Link
@@ -477,7 +509,9 @@ export function HeroSearchResults({
             <div className="flex flex-col items-center gap-3 rounded-2xl bg-secondary/50 px-6 py-10 text-center">
               <RiBookOpenLine className="size-8 text-primary" />
               <p className="font-medium text-foreground">
-                Belum ada ayat yang cocok untuk &ldquo;{query}&rdquo;.
+                {response.mode === "referensi"
+                  ? <>Surat atau ayat untuk referensi &ldquo;{response.query}&rdquo; tidak ditemukan.</>
+                  : <>Belum ada ayat yang cocok untuk &ldquo;{query}&rdquo;.</>}
               </p>
               <p className="max-w-md text-sm text-muted-foreground">
                 Coba gunakan kata kunci yang lebih umum atau masukkan nomor surat
@@ -580,6 +614,12 @@ export function HeroSearchResults({
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {!loading && response?.mode === "semantik" && !!response.surahs?.length && (
+        <div className="mt-3">
+          <SurahSearchSuggestions surahs={response.surahs} />
         </div>
       )}
     </div>

@@ -18,11 +18,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  buildAyatAudioUrl,
   toArabicNumerals,
   type SurahReaderData,
   type SurahSummary,
 } from "@/lib/quran-helpers";
-import { buildAyatAudioUrl } from "@/lib/quran-search";
 import { DEFAULT_QARI, readingQari, useReadingSize } from "@/lib/reading-preferences";
 import { cn } from "@/lib/utils";
 import {
@@ -45,9 +45,11 @@ interface ComboboxOption {
 export function SurahReader({
   surah,
   allSurahs,
+  tafsir,
 }: {
   surah: SurahReaderData;
   allSurahs: SurahSummary[];
+  tafsir: Map<number, string> | null;
 }) {
   const router = useRouter();
   const { scale } = useReadingSize();
@@ -392,11 +394,18 @@ export function SurahReader({
           </div>
         )}
 
+        {tafsir === null && (
+          <p role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+            Tafsir untuk surat ini belum tersedia. Coba muat ulang nanti.
+          </p>
+        )}
+
         {/* Verse List */}
         <div className="flex flex-col divide-y divide-border/70">
           {surah.verses.map((verse) => {
             const isPlaying = playingAyat === verse.nomorAyat;
             const isCopied = copiedAyat === verse.nomorAyat;
+            const verseTafsir = tafsir?.get(verse.nomorAyat);
             const isTafsirOpen =
               openTafsirMap[verse.nomorAyat] ?? showTafsirAll;
 
@@ -436,7 +445,7 @@ export function SurahReader({
                           {isCopied ? "Tersalin" : "Salin"}
                         </DropdownMenuItem>
 
-                        {verse.tafsir && (
+                        {verseTafsir && (
                           <DropdownMenuItem
                             onClick={() => toggleTafsir(verse.nomorAyat)}
                           >
@@ -469,13 +478,13 @@ export function SurahReader({
                   {verse.teksIndonesia}
                 </p>
 
-                {isTafsirOpen && verse.tafsir && (
+                {isTafsirOpen && verseTafsir && (
                   <div className="mt-1 rounded-2xl border border-border/80 bg-background/70 p-4 text-sm leading-relaxed text-muted-foreground sm:p-5">
                     <p className="mb-1.5 text-xs font-semibold tracking-wider text-primary uppercase">
                       Tafsir Kemenag RI · Ayat {verse.nomorAyat}
                     </p>
                     <p className="text-pretty text-[length:calc(0.875rem*var(--reading-scale))] whitespace-pre-line">
-                      {verse.tafsir}
+                    {verseTafsir}
                     </p>
                   </div>
                 )}

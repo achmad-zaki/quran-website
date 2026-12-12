@@ -1,15 +1,24 @@
 import { FaqAccordion, type FaqItem } from "@/components/faq-accordion";
 import { FloatingNavbar } from "@/components/floating-navbar";
 import { HeroShowcase } from "@/components/hero-showcase";
-import { MihrabFeaturesSection } from "@/components/mihrab-features-section";
 import { SurahExplorer } from "@/components/surah-explorer";
 import { Button } from "@/components/ui/button";
 import { getCachedAllSurat } from "@/lib/quran-data";
-import type { SurahSummary } from "@/lib/quran-helpers";
+import { getQariList, type SurahSummary } from "@/lib/quran-helpers";
 import {
   RiArrowRightLine,
   RiQuestionLine
 } from "@remixicon/react";
+import Image from "next/image";
+
+const QARI_ILLUSTRATIONS = [
+  "/qori/Studio Portrait of a Smiling Cleric.png",
+  "/qori/Dignified Middle Eastern Man Portrait.png",
+  "/qori/Dignified Sheikh in Traditional Attire.png",
+  "/qori/Gulf Attire Portrait on Grey Gradient.png",
+  "/qori/Polished Keffiyeh Portrait in Studio Light.png",
+  "/qori/Smiling Middle Eastern Man in Traditional Attire.png",
+];
 
 const FAQ_ITEMS: FaqItem[] = [
   {
@@ -40,10 +49,12 @@ const FAQ_ITEMS: FaqItem[] = [
 
 export default async function Home() {
   let surahs: SurahSummary[] = [];
+  let loadFailed = false;
   try {
     surahs = await getCachedAllSurat();
   } catch {
     // Upstream failure is handled per-request without poisoning the cache.
+    loadFailed = true;
   }
 
   return (
@@ -67,12 +78,44 @@ export default async function Home() {
               </p>
             </div>
 
-            <SurahExplorer surahs={surahs} />
+            <SurahExplorer surahs={surahs} loadFailed={loadFailed} />
           </div>
         </section>
 
-        {/* 3. Keunggulan dengan Bingkai Lengkung Mihrab */}
-        <MihrabFeaturesSection />
+        <section id="qori" aria-labelledby="qori-heading" className="py-16 sm:py-20">
+          <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 sm:px-6">
+            <div className="flex flex-col gap-3">
+              <h2 id="qori-heading" className="font-serif text-balance text-3xl font-normal tracking-[-0.02em] sm:text-4xl">
+                Qori Murottal
+              </h2>
+              <p className="max-w-2xl text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">
+                Kenali para qori yang bacaannya bisa Anda dengarkan di pemutar murottal.
+              </p>
+            </div>
+
+            <ul role="list" className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
+              {getQariList().map((qari, index) => (
+                <li key={qari.id} className="overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xs">
+                  <div className="relative aspect-square bg-muted">
+                    <Image
+                      src={QARI_ILLUSTRATIONS[index]}
+                      alt=""
+                      fill
+                      sizes="(min-width: 1152px) 355px, (min-width: 1024px) calc((100vw - 88px) / 3), (min-width: 640px) calc((100vw - 68px) / 2), calc((100vw - 44px) / 2)"
+                      className="object-cover"
+                    />
+                    <span className="absolute top-2 right-2 rounded-full bg-card px-2.5 py-1 text-xs font-medium text-card-foreground sm:top-3 sm:right-3">
+                      Ilustrasi
+                    </span>
+                  </div>
+                  <h3 className="px-3 py-3 font-serif text-base leading-snug sm:px-5 sm:py-4 sm:text-xl">
+                    {qari.name}
+                  </h3>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
 
         {/* 4. FAQ */}
         <section id="faq" className="py-16 sm:py-20">
