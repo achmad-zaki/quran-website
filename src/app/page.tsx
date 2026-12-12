@@ -3,13 +3,17 @@ import { FloatingNavbar } from "@/components/floating-navbar";
 import { HeroShowcase } from "@/components/hero-showcase";
 import { SurahExplorer } from "@/components/surah-explorer";
 import { Button } from "@/components/ui/button";
+import { extractDoaGroups, type DoaItem } from "@/lib/doa";
+import { getCachedAllDoa } from "@/lib/doa-data";
 import { getCachedAllSurat } from "@/lib/quran-data";
 import { getQariList, type SurahSummary } from "@/lib/quran-helpers";
 import {
   RiArrowRightLine,
-  RiQuestionLine
+  RiHandHeartLine,
+  RiQuestionLine,
 } from "@remixicon/react";
 import Image from "next/image";
+import Link from "next/link";
 
 const QARI_ILLUSTRATIONS = [
   "/qori/Studio Portrait of a Smiling Cleric.png",
@@ -48,14 +52,19 @@ const FAQ_ITEMS: FaqItem[] = [
 ];
 
 export default async function Home() {
-  let surahs: SurahSummary[] = [];
-  let loadFailed = false;
-  try {
-    surahs = await getCachedAllSurat();
-  } catch {
-    // Upstream failure is handled per-request without poisoning the cache.
-    loadFailed = true;
-  }
+  const [surahsResult, doaResult] = await Promise.allSettled([
+    getCachedAllSurat(),
+    getCachedAllDoa(),
+  ]);
+
+  const surahs: SurahSummary[] =
+    surahsResult.status === "fulfilled" ? surahsResult.value : [];
+  const loadFailed = surahsResult.status === "rejected";
+
+  const doaItems: DoaItem[] =
+    doaResult.status === "fulfilled" ? doaResult.value : [];
+  const doaGroups = extractDoaGroups(doaItems).slice(0, 6);
+  const featuredDoa = doaItems.slice(0, 4);
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
@@ -79,6 +88,93 @@ export default async function Home() {
             </div>
 
             <SurahExplorer surahs={surahs} loadFailed={loadFailed} />
+          </div>
+        </section>
+
+        {/* 3. Pintasan Doa & Dzikir */}
+        <section id="doa" aria-labelledby="doa-heading" className="scroll-mt-20 py-16 sm:py-20">
+          <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 sm:px-6">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div className="flex flex-col gap-3">
+                <span className="inline-flex w-fit items-center gap-2 rounded-full bg-secondary px-3.5 py-1.5 text-xs font-medium text-secondary-foreground">
+                  <RiHandHeartLine className="size-3.5 text-primary" aria-hidden="true" />
+                  <span>Doa &amp; Dzikir</span>
+                </span>
+                <h2 id="doa-heading" className="font-serif text-balance text-3xl font-normal tracking-[-0.02em] sm:text-4xl">
+                  Doa &amp; dzikir harian
+                </h2>
+                <p className="max-w-2xl text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  Kumpulan doa sehari-hari beserta teks Arab, bacaan Latin, dan
+                  terjemahan bahasa Indonesia.
+                </p>
+              </div>
+
+              <Button asChild variant="outline" className="w-fit shrink-0">
+                <Link href="/doa">
+                  Lihat Semua Doa
+                  <RiArrowRightLine data-icon="inline-end" />
+                </Link>
+              </Button>
+            </div>
+
+            {doaGroups.length > 0 && (
+              <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+                {doaGroups.map((group) => (
+                  <Button
+                    key={group.name}
+                    asChild
+                    variant="secondary"
+                    size="sm"
+                    className="shrink-0 rounded-full"
+                  >
+                    <Link href={`/doa?grup=${encodeURIComponent(group.name)}`}>
+                      {group.name} ({group.count})
+                    </Link>
+                  </Button>
+                ))}
+              </div>
+            )}
+
+            {featuredDoa.length > 0 ? (
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                {featuredDoa.map((doa) => (
+                  <Link
+                    key={doa.id}
+                    href={`/doa?id=${doa.id}`}
+                    className="group flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-5 text-left shadow-xs transition-colors hover:border-primary/40"
+                  >
+                    <div className="flex flex-col gap-2">
+                      <span className="w-fit rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
+                        {doa.grup}
+                      </span>
+                      <h3 className="font-serif text-lg leading-snug text-foreground transition-colors group-hover:text-primary">
+                        {doa.nama}
+                      </h3>
+                    </div>
+
+                    <p
+                      dir="rtl"
+                      lang="ar"
+                      className="font-arabic line-clamp-1 text-right text-xl leading-loose text-foreground"
+                    >
+                      {doa.ar}
+                    </p>
+
+                    <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                      {doa.idn}
+                    </p>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
+                Jelajahi ratusan doa dan dzikir harian lengkap di{" "}
+                <Link href="/doa" className="font-medium text-primary underline underline-offset-2">
+                  halaman Doa &amp; Dzikir
+                </Link>
+                .
+              </div>
+            )}
           </div>
         </section>
 

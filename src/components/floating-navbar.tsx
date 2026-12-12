@@ -8,6 +8,7 @@ import {
   RiCheckLine,
   RiCloseLine,
   RiFileCopyLine,
+  RiHandHeartLine,
   RiMicFill,
   RiMicLine,
   RiPauseFill,
@@ -17,7 +18,6 @@ import {
 } from "@remixicon/react";
 import {
   motion,
-  useMotionValueEvent,
   useScroll,
   useSpring,
   useTransform,
@@ -71,18 +71,32 @@ function BrandLogo({ href = "/" }: { href?: string }) {
   );
 }
 
+const emptySubscribe = () => () => {};
+
+function subscribeScroll(onChange: () => void) {
+  window.addEventListener("scroll", onChange, { passive: true });
+  return () => window.removeEventListener("scroll", onChange);
+}
+
+function subscribeResize(onChange: () => void) {
+  window.addEventListener("resize", onChange, { passive: true });
+  return () => window.removeEventListener("resize", onChange);
+}
+
 export function FloatingNavbar({
   variant = "floating",
   prayerScheduleActive = false,
+  doaActive = false,
 }: {
   variant?: "floating" | "sticky";
   prayerScheduleActive?: boolean;
+  doaActive?: boolean;
 }) {
   const { resolvedTheme, setTheme } = useTheme();
-  const [mounted, setMounted] = React.useState(false);
-  const [scrolled, setScrolled] = React.useState(false);
-  const [viewportWidth, setViewportWidth] = React.useState(1440);
-  const [isTabletOrDesktop, setIsTabletOrDesktop] = React.useState(true);
+  const mounted = React.useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const scrolled = React.useSyncExternalStore(subscribeScroll, () => window.scrollY > 36, () => false);
+  const viewportWidth = React.useSyncExternalStore(subscribeResize, () => window.innerWidth, () => 1440);
+  const isTabletOrDesktop = viewportWidth >= 768;
   const [searchOpen, setSearchOpen] = React.useState(false);
   const dark = mounted && resolvedTheme === "dark";
 
@@ -106,28 +120,6 @@ export function FloatingNavbar({
     [896, Math.max(896, viewportWidth)]
   );
   const innerPaddingY = useTransform(progress, [0, 1], [10, 12]);
-
-  useMotionValueEvent(scrollY, "change", (latest) => {
-    setScrolled(latest > 36);
-  });
-
-  React.useEffect(() => {
-    setMounted(true);
-    setScrolled(window.scrollY > 36);
-
-    const media = window.matchMedia("(min-width: 768px)");
-    const updateMedia = () => setIsTabletOrDesktop(media.matches);
-    updateMedia();
-    media.addEventListener("change", updateMedia);
-
-    const updateWidth = () => setViewportWidth(window.innerWidth);
-    updateWidth();
-    window.addEventListener("resize", updateWidth, { passive: true });
-    return () => {
-      media.removeEventListener("change", updateMedia);
-      window.removeEventListener("resize", updateWidth);
-    };
-  }, []);
 
   const toggleTheme = (checked: boolean) => {
     setTheme(checked ? "dark" : "light");
@@ -370,6 +362,13 @@ export function FloatingNavbar({
           <Link href="/jadwal-sholat" aria-label="Jadwal Sholat" aria-current={prayerScheduleActive ? "page" : undefined}>
             <RiTimeLine data-icon="inline-start" aria-hidden="true" />
             <span className="hidden md:inline">Jadwal Sholat</span>
+          </Link>
+        </Button>
+
+        <Button asChild variant={doaActive ? "secondary" : "ghost"} className="rounded-full max-md:size-9 max-md:p-0">
+          <Link href="/doa" aria-label="Doa dan Dzikir" aria-current={doaActive ? "page" : undefined}>
+            <RiHandHeartLine data-icon="inline-start" aria-hidden="true" />
+            <span className="hidden md:inline">Doa</span>
           </Link>
         </Button>
         <ReadingSettings mobile={!isTabletOrDesktop} dark={dark} onThemeChange={toggleTheme} />
