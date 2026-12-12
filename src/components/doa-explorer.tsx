@@ -130,7 +130,7 @@ export function DoaExplorer({
         <div
           role="tablist"
           aria-label="Filter kategori doa"
-          className="flex max-h-[calc(100dvh-5rem)] flex-col items-stretch gap-1 overflow-y-auto rounded-md border border-border bg-card p-2"
+          className="flex max-h-[calc(100dvh-5rem)] flex-col items-stretch gap-1 overflow-y-auto rounded-md border border-border bg-card px-2 py-3"
         >
           <Button
             type="button"
@@ -139,10 +139,10 @@ export function DoaExplorer({
             variant={selectedGroup === "semua" ? "default" : "ghost"}
             size="sm"
             onClick={() => setSelectedGroup("semua")}
-            className="w-full justify-between rounded-md"
+            className="h-auto w-full items-start justify-between gap-2 rounded-md px-3 py-2 text-left leading-snug whitespace-normal"
           >
-            <span className="truncate">Semua</span>
-            <span className="ml-2 text-xs opacity-80 tabular-nums">{items.length}</span>
+            <span>Semua</span>
+            <span className="shrink-0 text-xs opacity-80 tabular-nums">{items.length}</span>
           </Button>
           {groups.map((group) => (
             <Button
@@ -153,10 +153,10 @@ export function DoaExplorer({
               variant={selectedGroup === group.name ? "default" : "ghost"}
               size="sm"
               onClick={() => setSelectedGroup(group.name)}
-              className="w-full justify-between rounded-md"
+              className="h-auto w-full items-start justify-between gap-2 rounded-md px-3 py-2 text-left leading-snug whitespace-normal"
             >
-              <span className="truncate">{group.name}</span>
-              <span className="ml-2 text-xs opacity-80 tabular-nums">{group.count}</span>
+              <span>{group.name}</span>
+              <span className="shrink-0 text-xs opacity-80 tabular-nums">{group.count}</span>
             </Button>
           ))}
         </div>
