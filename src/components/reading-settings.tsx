@@ -10,21 +10,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { getQariList } from "@/lib/quran-helpers";
 import {
   READING_SIZES,
-  readingQari,
   readingSize,
-  useReadingQari,
   useReadingSize,
 } from "@/lib/reading-preferences";
 
@@ -39,7 +28,6 @@ export function ReadingSettings({
 }) {
   const size = useReadingSize();
   const sizeIndex = READING_SIZES.indexOf(size);
-  const qariId = useReadingQari();
 
   const trigger = (
     <Button type="button" variant="ghost" size="icon" aria-label="Pengaturan bacaan" className="rounded-full">
@@ -83,24 +71,6 @@ export function ReadingSettings({
           </p>
         </div>
       </fieldset>
-
-      <div className="grid gap-2">
-        <label htmlFor="reading-qari" className="font-medium">Qori</label>
-        <Select value={qariId} onValueChange={readingQari.set}>
-          <SelectTrigger id="reading-qari" className="w-full max-md:min-h-11">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper" className="w-(--radix-select-trigger-width)">
-            <SelectGroup>
-              {getQariList().map((qari) => (
-                <SelectItem key={qari.id} value={qari.id} className="max-md:min-h-11">
-                  {qari.name}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </div>
 
       <label className="flex min-h-10 items-center justify-between gap-4 border-t border-border pt-3 font-medium">
         Mode gelap

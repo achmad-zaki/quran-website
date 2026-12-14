@@ -1,3 +1,5 @@
+import { stripArabicPrefix } from "./quran-helpers.ts";
+
 export interface DoaItem {
   id: number;
   nama: string;
@@ -107,10 +109,7 @@ function normalizeSurahKey(value: string): string {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]/g, "");
-  const withoutPrefix = cleaned.replace(
-    /^(?:al|an|ar|as|ash|asy|at|az|ad)(?=[a-z0-9]{3,})/,
-    ""
-  );
+  const withoutPrefix = stripArabicPrefix(cleaned);
   const normalized = withoutPrefix
     .replace(/sh/g, "s")
     .replace(/k(?=[mn])/g, "")

@@ -23,8 +23,8 @@ import {
   type SurahReaderData,
   type SurahSummary,
 } from "@/lib/quran-helpers";
-import { DEFAULT_QARI, readingQari, useReadingSize } from "@/lib/reading-preferences";
-import { cn } from "@/lib/utils";
+import { DEFAULT_QARI, useReadingSize } from "@/lib/reading-preferences";
+import { cn } from "cn";
 import {
   RiArrowLeftLine,
   RiArrowRightLine,
@@ -141,11 +141,9 @@ export function SurahReader({
     };
     audio.onerror = () => setPlayingAyat(null);
 
-    const qariId = readingQari.get();
     audio.src =
-      verse.audio[qariId] ??
       verse.audio[DEFAULT_QARI] ??
-      buildAyatAudioUrl(surah.nomor, nomorAyat, qariId);
+      buildAyatAudioUrl(surah.nomor, nomorAyat, DEFAULT_QARI);
     void audio.play().catch(() => setPlayingAyat(null));
     setPlayingAyat(nomorAyat);
   }
@@ -166,7 +164,7 @@ export function SurahReader({
       return;
     }
 
-    const fullUrl = surah.audioFull[readingQari.get()] ?? surah.audioFull[DEFAULT_QARI];
+    const fullUrl = surah.audioFull[DEFAULT_QARI];
     if (!fullUrl) return;
 
     if (!audioRef.current) {

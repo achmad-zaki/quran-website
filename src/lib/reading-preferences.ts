@@ -1,7 +1,6 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { getQariList } from "@/lib/quran-helpers";
 
 export const READING_SIZES = [
   { id: "sm", label: "Kecil", scale: 0.875 },
@@ -56,17 +55,7 @@ export const readingSize = createPreference(
   (id) => READING_SIZES.some((size) => size.id === id),
 );
 
-export const readingQari = createPreference(
-  "nurul-quran-qari",
-  DEFAULT_QARI,
-  (id) => getQariList().some((qari) => qari.id === id),
-);
-
 export function useReadingSize() {
   const id = useSyncExternalStore(readingSize.subscribe, readingSize.get, readingSize.getDefault);
   return READING_SIZES.find((size) => size.id === id) ?? READING_SIZES[1];
-}
-
-export function useReadingQari() {
-  return useSyncExternalStore(readingQari.subscribe, readingQari.get, readingQari.getDefault);
 }

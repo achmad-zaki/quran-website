@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   RiArrowRightLine,
@@ -8,20 +9,12 @@ import {
   RiCheckLine,
   RiCloseLine,
   RiFileCopyLine,
-  RiHandHeartLine,
   RiMicFill,
   RiMicLine,
   RiPauseFill,
   RiPlayFill,
   RiSearchLine,
-  RiTimeLine,
 } from "@remixicon/react";
-import {
-  motion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "motion/react";
 import { useTheme } from "next-themes";
 import { SurahSearchSuggestions, useAyatSearch } from "@/components/hero-ayat-search";
 import { ReadingSettings } from "@/components/reading-settings";
@@ -41,13 +34,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import { cn } from "@/lib/utils";
-
-const SCROLL_SPRING = {
-  stiffness: 220,
-  damping: 30,
-  mass: 0.7,
-} as const;
+import { cn } from "cn";
 
 const MAX_DIALOG_RESULTS = 6;
 
@@ -55,28 +42,22 @@ function BrandLogo({ href = "/" }: { href?: string }) {
   return (
     <Link
       href={href}
-      className="group inline-flex flex-col items-start gap-0.5 leading-none"
+      aria-label="Nurul Quran"
+      className="group inline-flex items-center justify-center leading-none"
     >
-      <span
-        dir="rtl"
-        lang="ar"
-        className="font-arabic text-2xl font-bold tracking-normal text-primary transition-opacity group-hover:opacity-85"
-      >
-        نُورُ القُرْآن
-      </span>
-      <span className="text-[10px] font-semibold tracking-[0.28em] text-muted-foreground uppercase">
-        Nurul Quran
-      </span>
+      <Image
+        src="/images/logo.webp"
+        alt="Nurul Quran"
+        width={56}
+        height={56}
+        priority
+        className="size-12 object-contain transition-opacity group-hover:opacity-85 sm:size-14"
+      />
     </Link>
   );
 }
 
 const emptySubscribe = () => () => {};
-
-function subscribeScroll(onChange: () => void) {
-  window.addEventListener("scroll", onChange, { passive: true });
-  return () => window.removeEventListener("scroll", onChange);
-}
 
 function subscribeResize(onChange: () => void) {
   window.addEventListener("resize", onChange, { passive: true });
@@ -84,17 +65,14 @@ function subscribeResize(onChange: () => void) {
 }
 
 export function FloatingNavbar({
-  variant = "floating",
   prayerScheduleActive = false,
   doaActive = false,
 }: {
-  variant?: "floating" | "sticky";
   prayerScheduleActive?: boolean;
   doaActive?: boolean;
 }) {
   const { resolvedTheme, setTheme } = useTheme();
   const mounted = React.useSyncExternalStore(emptySubscribe, () => true, () => false);
-  const scrolled = React.useSyncExternalStore(subscribeScroll, () => window.scrollY > 36, () => false);
   const viewportWidth = React.useSyncExternalStore(subscribeResize, () => window.innerWidth, () => 1440);
   const isTabletOrDesktop = viewportWidth >= 768;
   const [searchOpen, setSearchOpen] = React.useState(false);
@@ -106,20 +84,6 @@ export function FloatingNavbar({
     if (!open) search.stopMedia();
     setSearchOpen(open);
   }
-
-  const { scrollY } = useScroll();
-  const rawProgress = useTransform(scrollY, [0, 72], [0, 1]);
-  const progress = useSpring(rawProgress, SCROLL_SPRING);
-
-  const paddingTop = useTransform(progress, [0, 1], [16, 0]);
-  const paddingX = useTransform(progress, [0, 1], [16, 0]);
-  const borderRadius = useTransform(progress, [0, 1], [32, 0]);
-  const maxWidth = useTransform(
-    progress,
-    [0, 1],
-    [896, Math.max(896, viewportWidth)]
-  );
-  const innerPaddingY = useTransform(progress, [0, 1], [10, 12]);
 
   const toggleTheme = (checked: boolean) => {
     setTheme(checked ? "dark" : "light");
@@ -342,10 +306,26 @@ export function FloatingNavbar({
   );
 
   const navbarContent = (
-    <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4">
-      <BrandLogo />
+    <div className="mx-auto grid w-full max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
+      <nav aria-label="Menu utama" className="flex items-center gap-1 justify-self-start sm:gap-1.5">
+        <Button asChild variant={prayerScheduleActive ? "secondary" : "ghost"} className="rounded-full px-2.5 text-xs sm:px-3 sm:text-sm">
+          <Link href="/jadwal-sholat" aria-current={prayerScheduleActive ? "page" : undefined}>
+            Jadwal Sholat
+          </Link>
+        </Button>
 
-      <div className="flex items-center gap-1.5">
+        <Button asChild variant={doaActive ? "secondary" : "ghost"} className="rounded-full px-2.5 text-xs sm:px-3 sm:text-sm">
+          <Link href="/doa" aria-label="Doa dan Dzikir" aria-current={doaActive ? "page" : undefined}>
+            Doa
+          </Link>
+        </Button>
+      </nav>
+
+      <div className="justify-self-center">
+        <BrandLogo />
+      </div>
+
+      <div className="flex items-center gap-1 justify-self-end sm:gap-1.5">
         <DialogTrigger asChild>
           <Button
             type="button"
@@ -358,19 +338,6 @@ export function FloatingNavbar({
           </Button>
         </DialogTrigger>
 
-        <Button asChild variant={prayerScheduleActive ? "secondary" : "ghost"} className="rounded-full max-md:size-9 max-md:p-0">
-          <Link href="/jadwal-sholat" aria-label="Jadwal Sholat" aria-current={prayerScheduleActive ? "page" : undefined}>
-            <RiTimeLine data-icon="inline-start" aria-hidden="true" />
-            <span className="hidden md:inline">Jadwal Sholat</span>
-          </Link>
-        </Button>
-
-        <Button asChild variant={doaActive ? "secondary" : "ghost"} className="rounded-full max-md:size-9 max-md:p-0">
-          <Link href="/doa" aria-label="Doa dan Dzikir" aria-current={doaActive ? "page" : undefined}>
-            <RiHandHeartLine data-icon="inline-start" aria-hidden="true" />
-            <span className="hidden md:inline">Doa</span>
-          </Link>
-        </Button>
         <ReadingSettings mobile={!isTabletOrDesktop} dark={dark} onThemeChange={toggleTheme} />
       </div>
     </div>
@@ -378,36 +345,9 @@ export function FloatingNavbar({
 
   return (
     <Dialog open={searchOpen} onOpenChange={changeSearchOpen}>
-      {variant === "sticky" ? (
-        <header className="relative z-40 flex h-16 w-full items-center border-b border-border/60 bg-card/90 px-4 backdrop-blur-md sm:px-6">
-          {navbarContent}
-        </header>
-      ) : (
-        <motion.header
-          initial={{ opacity: 0, y: -12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          style={{ paddingTop, paddingLeft: paddingX, paddingRight: paddingX }}
-          className="pointer-events-none fixed inset-x-0 top-0 z-40"
-        >
-          <motion.div
-            style={{
-              borderRadius,
-              maxWidth,
-              paddingTop: innerPaddingY,
-              paddingBottom: innerPaddingY,
-            }}
-            className={cn(
-              "pointer-events-auto relative mx-auto w-full border border-border/60 px-5 backdrop-blur-md transition-colors duration-300",
-              scrolled
-                ? "border-x-transparent border-t-transparent bg-card/92 sm:px-6"
-                : "bg-card/85"
-            )}
-          >
-            {navbarContent}
-          </motion.div>
-        </motion.header>
-      )}
+      <header className="sticky top-0 z-40 flex h-20 w-full items-center border-b border-border/60 bg-card/90 px-4 backdrop-blur-md sm:px-6">
+        {navbarContent}
+      </header>
 
       <DialogContent
         showCloseButton={false}

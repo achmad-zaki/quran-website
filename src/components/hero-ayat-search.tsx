@@ -3,8 +3,8 @@
 import { Button } from "@/components/ui/button";
 import { buildAyatAudioUrl } from "@/lib/quran-helpers";
 import type { AyatSearchItem, AyatSearchResponse, SurahSearchItem } from "@/lib/quran-search";
-import { DEFAULT_QARI, readingQari } from "@/lib/reading-preferences";
-import { cn } from "@/lib/utils";
+import { DEFAULT_QARI } from "@/lib/reading-preferences";
+import { cn } from "cn";
 import {
   RiArrowRightLine,
   RiBookOpenLine,
@@ -137,10 +137,8 @@ export function useAyatSearch() {
       audioRef.current.onerror = () => setPlayingKey(null);
     }
 
-    const qariId = readingQari.get();
-    audioRef.current.src = qariId === DEFAULT_QARI
-      ? item.audioUrl
-      : buildAyatAudioUrl(item.idSurat, item.nomorAyat, qariId);
+    audioRef.current.src =
+      item.audioUrl || buildAyatAudioUrl(item.idSurat, item.nomorAyat, DEFAULT_QARI);
     void audioRef.current.play().catch(() => setPlayingKey(null));
     setPlayingKey(key);
   };

@@ -1,5 +1,5 @@
 import { EQuran } from "equran";
-import { buildAyatAudioUrl } from "./quran-helpers.ts";
+import { buildAyatAudioUrl, stripArabicPrefix } from "./quran-helpers.ts";
 
 export const quran = new EQuran();
 
@@ -66,10 +66,6 @@ function normalizeSurahText(value: string): string {
 
 function normalizeExactName(value: string): string {
   return value.toLowerCase().normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "");
-}
-
-function stripArabicPrefix(normalized: string): string {
-  return normalized.replace(/^(?:al|ash|asy|ar|at|an|ad|az|as)(?=[a-z0-9]{3,})/, "");
 }
 
 function levenshtein(a: string, b: string): number {
@@ -183,6 +179,7 @@ export async function searchAyat(rawQuery: string): Promise<AyatSearchResponse> 
   const surahRequested = SURAH_PREFIX.test(query);
   const surahQuery = query.replace(SURAH_PREFIX, "");
   let suggestions: SurahSearchItem[] | undefined;
+  let surahLookupFailed = false;
   try {
     const directMatches = await quran.searchSurat(surahQuery);
     const exactName = normalizeExactName(surahQuery);
@@ -204,6 +201,7 @@ export async function searchAyat(rawQuery: string): Promise<AyatSearchResponse> 
     suggestions = matchedSurahs.slice(0, 6).map(summarizeSurah);
   } catch (error) {
     if (surahRequested) throw error;
+    surahLookupFailed = true;
   }
 
   let vectorError: Error | undefined;
@@ -246,14 +244,21 @@ export async function searchAyat(rawQuery: string): Promise<AyatSearchResponse> 
     vectorError = new Error("Semantic search failed", { cause: error });
   }
 
-  suggestions ??= (await quran.searchSurat(surahQuery)).slice(0, 6).map(summarizeSurah);
-  if (vectorError && !suggestions.length) throw vectorError;
+  if (!suggestions && !surahLookupFailed) {
+    try {
+      suggestions = (await quran.searchSurat(surahQuery)).slice(0, 6).map(summarizeSurah);
+    } catch {
+      suggestions = [];
+    }
+  }
+  const safeSuggestions = suggestions ?? [];
+  if (vectorError && !safeSuggestions.length) throw vectorError;
 
   return {
     query,
     mode: "semantik",
     results: [],
-    ...(suggestions.length && { surahs: suggestions }),
+    ...(safeSuggestions.length && { surahs: safeSuggestions }),
     ...(vectorError && { semanticUnavailable: true }),
   };
 }

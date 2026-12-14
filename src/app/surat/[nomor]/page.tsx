@@ -80,7 +80,7 @@ function SurahReaderFallback() {
 export default function SurahPage(props: PageProps<"/surat/[nomor]">) {
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <FloatingNavbar variant="sticky" />
+      <FloatingNavbar />
 
       <main className="flex-1">
         <Suspense fallback={<SurahReaderFallback />}>

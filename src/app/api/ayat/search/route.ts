@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
-import { searchAyat } from "@/lib/quran-search";
+import { NextRequest, NextResponse } from "next/server.js";
+import { searchAyat } from "../../../../lib/quran-search.ts";
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 30;
+const RATE_LIMIT_FALLBACK_MAX = RATE_LIMIT_MAX * 4;
 const RATE_LIMIT_MAX_KEYS = 1000;
 
 // Best-effort per-instance limiter; only trusts platform-verified proxy headers.
@@ -15,9 +16,13 @@ function getTrustedClientIp(request: NextRequest): string | null {
     if (vercelIp) {
       return vercelIp.split(",")[0]?.trim() || null;
     }
+    return request.headers.get("x-real-ip")?.trim() || null;
   }
 
   if (process.env.TRUST_PROXY === "true") {
+    const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+    if (cfIp) return cfIp;
+
     const forwarded = request.headers.get("x-forwarded-for");
     if (forwarded) {
       return forwarded.split(",")[0]?.trim() || null;
@@ -28,20 +33,20 @@ function getTrustedClientIp(request: NextRequest): string | null {
   return null;
 }
 
-function checkRateLimit(ip: string, now = Date.now()): number | null {
-  const existing = rateLimitStore.get(ip);
+function checkRateLimit(key: string, limit = RATE_LIMIT_MAX, now = Date.now()): number | null {
+  const existing = rateLimitStore.get(key);
   if (existing && existing.resetAt > now) {
     existing.count += 1;
-    if (existing.count > RATE_LIMIT_MAX) {
+    if (existing.count > limit) {
       return Math.ceil((existing.resetAt - now) / 1000);
     }
     return null;
   }
 
   if (rateLimitStore.size >= RATE_LIMIT_MAX_KEYS) {
-    for (const [key, entry] of rateLimitStore) {
+    for (const [entryKey, entry] of rateLimitStore) {
       if (entry.resetAt <= now) {
-        rateLimitStore.delete(key);
+        rateLimitStore.delete(entryKey);
       }
     }
     if (rateLimitStore.size >= RATE_LIMIT_MAX_KEYS) {
@@ -52,13 +57,15 @@ function checkRateLimit(ip: string, now = Date.now()): number | null {
     }
   }
 
-  rateLimitStore.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+  rateLimitStore.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
   return null;
 }
 
 export async function GET(request: NextRequest) {
   const clientIp = getTrustedClientIp(request);
-  const retryAfter = clientIp ? checkRateLimit(clientIp) : null;
+  const retryAfter = clientIp
+    ? checkRateLimit(clientIp, RATE_LIMIT_MAX)
+    : checkRateLimit("untrusted-proxy", RATE_LIMIT_FALLBACK_MAX);
   if (retryAfter !== null) {
     return NextResponse.json(
       { error: "Terlalu banyak permintaan. Silakan coba beberapa saat lagi." },

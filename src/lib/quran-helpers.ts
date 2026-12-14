@@ -103,3 +103,7 @@ const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩
 export function toArabicNumerals(value: number | string): string {
   return String(value).replace(/\d/g, (d) => ARABIC_DIGITS[Number(d)] ?? d);
 }
+
+export function stripArabicPrefix(normalized: string): string {
+  return normalized.replace(/^(?:al|ash|asy|ar|at|an|ad|az|as)(?=[a-z0-9]{3,})/, "");
+}

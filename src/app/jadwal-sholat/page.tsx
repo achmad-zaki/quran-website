@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function PrayerSchedulePage() {
   return (
     <>
-      <FloatingNavbar variant="sticky" prayerScheduleActive />
+      <FloatingNavbar prayerScheduleActive />
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 py-8 sm:gap-8 sm:px-6 sm:py-12">
         <header className="flex flex-col gap-2">
           <h1 className="font-heading text-4xl font-medium sm:text-5xl">Jadwal Sholat</h1>

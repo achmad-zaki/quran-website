@@ -255,4 +255,15 @@ describe("searchAyat", () => {
     const res = await searchAyat("topik tidak ada");
     assert.deepEqual(res, { query: "topik tidak ada", mode: "semantik", results: [] });
   });
+
+  it("does not re-throw when surah lookup fails and vector API returns empty", async () => {
+    const searchSuratMock = mock.method(quran, "searchSurat", async () => {
+      throw new Error("Surah API unavailable");
+    });
+    mock.method(globalThis, "fetch", async () => Response.json({ hasil: [] }));
+
+    const res = await searchAyat("kesabaran");
+    assert.deepEqual(res, { query: "kesabaran", mode: "semantik", results: [] });
+    assert.equal(searchSuratMock.mock.callCount(), 1);
+  });
 });

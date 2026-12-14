@@ -86,7 +86,7 @@ function DoaDetailFallback() {
 export default function DoaDetailPage(props: PageProps<"/doa/[id]">) {
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <FloatingNavbar variant="sticky" doaActive />
+      <FloatingNavbar doaActive />
 
       <main className="flex-1">
         <Suspense fallback={<DoaDetailFallback />}>

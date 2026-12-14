@@ -8,7 +8,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { filterSurahs, type SurahSummary } from "@/lib/quran-helpers";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { RiCloseLine, RiMenuLine, RiSearchLine } from "@remixicon/react";
 import Link from "next/link";
 import { Dialog as DialogPrimitive } from "radix-ui";

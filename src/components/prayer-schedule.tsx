@@ -13,7 +13,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { locatePrayerRegion, matchPrayerCity, matchPrayerProvince } from "@/lib/prayer-location";
 import { getPrayerClock, parseLocations, parsePrayerSchedule, PRAYER_TIMES, PRAYERS } from "@/lib/prayer-times";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { RiCrosshair2Line, RiHaze2Line, RiHazeLine, RiMoonLine, RiSunCloudyLine, RiSunFoggyLine, RiSunLine } from "@remixicon/react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
@@ -205,7 +205,7 @@ export function PrayerSchedule() {
       return prayerTime !== undefined && prayerTime >= clock.time;
     })?.[0];
   const tomorrowPath = clock && monthPath(clock.tomorrow);
-  const afterIsya = Boolean(today?.isya && !nextPrayer);
+  const afterIsya = Boolean(today && !nextPrayer);
   const nextSchedulePath = afterIsya && tomorrowPath !== schedulePath ? tomorrowPath : null;
   const nextMonth = usePrayerData(nextSchedulePath, parsePrayerSchedule);
   const tomorrow = clock && (tomorrowPath === schedulePath ? schedule.data : nextMonth.data)?.get(clock.tomorrow);

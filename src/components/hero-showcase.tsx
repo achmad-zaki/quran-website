@@ -17,7 +17,7 @@ export function HeroShowcase() {
     <section id="pencarian">
       <div className="relative flex min-h-screen items-center overflow-x-clip">
         <Image
-          src="/illustrations/Serene Crescent Oasis Mosque Landscape.png"
+          src="/images/Serene Crescent Oasis Mosque Landscape.png"
           alt="Panorama masjid oasis dan bulan sabit yang tenang"
           fill
           priority
