@@ -140,7 +140,7 @@ export default async function Home() {
                 {featuredDoa.map((doa) => (
                   <Link
                     key={doa.id}
-                    href={`/doa?id=${doa.id}`}
+                    href={`/doa/${doa.id}`}
                     className="group flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-5 text-left shadow-xs transition-colors hover:border-primary/40"
                   >
                     <div className="flex flex-col gap-2">

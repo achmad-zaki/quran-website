@@ -97,6 +97,16 @@ export function SurahReader({
   const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => {
+    const hash = window.location.hash;
+    if (/^#ayat-\d+$/.test(hash)) {
+      const target = document.getElementById(hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+  }, [surah.nomor]);
+
+  React.useEffect(() => {
     return () => {
       audioRef.current?.pause();
       if (copyTimerRef.current) {

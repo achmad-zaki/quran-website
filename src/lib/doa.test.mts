@@ -4,7 +4,10 @@ import {
   extractDoaGroups,
   filterDoaList,
   parseDoaList,
+  parseDoaId,
+  parseTentangSegments,
   type DoaItem,
+  type SurahRefSummary,
 } from "./doa.ts";
 
 describe("parseDoaList", () => {
@@ -95,5 +98,69 @@ describe("extractDoaGroups & filterDoaList", () => {
       filterDoaList(sample, "1").map((d) => d.id),
       [1]
     );
+  });
+});
+
+describe("parseTentangSegments", () => {
+  const surahs: SurahRefSummary[] = [
+    { nomor: 2, namaLatin: "Al-Baqarah" },
+    { nomor: 3, namaLatin: "Ali 'Imran" },
+    { nomor: 14, namaLatin: "Ibrahim" },
+    { nomor: 18, namaLatin: "Al-Kahf" },
+    { nomor: 23, namaLatin: "Al-Mu'minun" },
+    { nomor: 24, namaLatin: "An-Nur" },
+    { nomor: 28, namaLatin: "Al-Qasas" },
+    { nomor: 39, namaLatin: "Az-Zumar" },
+    { nomor: 87, namaLatin: "Al-A'la" },
+    { nomor: 112, namaLatin: "Al-Ikhlas" },
+  ];
+
+  it("links bracketed QS and surah+ayat references to /surat/[nomor]#ayat-[ayat]", () => {
+    const segments = parseTentangSegments(
+      'Allah berfirman: "..." (Az-Zumar [39]: 42) dan (QS. Ibrahim [14]: 41).',
+      surahs
+    );
+
+    assert.deepEqual(segments, [
+      { type: "text", text: 'Allah berfirman: "..." (' },
+      { type: "surah-link", text: "Az-Zumar [39]: 42", href: "/surat/39#ayat-42" },
+      { type: "text", text: ") dan (" },
+      { type: "surah-link", text: "QS. Ibrahim [14]: 41", href: "/surat/14#ayat-41" },
+      { type: "text", text: ")." },
+    ]);
+  });
+
+  it("links named surah references without ayat to /surat/[nomor] and ignores non-surah phrases", () => {
+    const segments = parseTentangSegments(
+      "Membaca surat Al-A'la, surah Al-Mukminun, dan surat Al-Ikhlas; bukan surat khusus atau surah Al-Quran.",
+      surahs
+    );
+
+    assert.deepEqual(segments, [
+      { type: "text", text: "Membaca " },
+      { type: "surah-link", text: "surat Al-A'la", href: "/surat/87" },
+      { type: "text", text: ", " },
+      { type: "surah-link", text: "surah Al-Mukminun", href: "/surat/23" },
+      { type: "text", text: ", dan " },
+      { type: "surah-link", text: "surat Al-Ikhlas", href: "/surat/112" },
+      { type: "text", text: "; bukan surat khusus atau surah Al-Quran." },
+    ]);
+  });
+
+  it("does not turn hadith volume:page numbers into surah links", () => {
+    const segments = parseTentangSegments("HR. Al-Bukhari 2:446, Muslim 4:2084.", surahs);
+    assert.deepEqual(segments, [
+      { type: "text", text: "HR. Al-Bukhari 2:446, Muslim 4:2084." },
+    ]);
+  });
+});
+
+describe("parseDoaId", () => {
+  it("accepts positive integer strings and rejects invalid ids", () => {
+    assert.equal(parseDoaId("4"), 4);
+    assert.equal(parseDoaId("227"), 227);
+    assert.equal(parseDoaId("0"), null);
+    assert.equal(parseDoaId("-1"), null);
+    assert.equal(parseDoaId("4abc"), null);
   });
 });
