@@ -1,14 +1,12 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
-import { RiArrowRightLine } from "@remixicon/react";
 import {
   HeroSearchBar,
   HeroSearchResults,
   useAyatSearch,
 } from "@/components/hero-ayat-search";
 import { Button } from "@/components/ui/button";
+import Image from "next/image";
 
 export function HeroShowcase() {
   const search = useAyatSearch();
@@ -69,17 +67,11 @@ export function HeroShowcase() {
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-              <Button asChild size="lg" className="px-6">
-                <Link href="/surat/1">
-                  Mulai Membaca
-                  <RiArrowRightLine data-icon="inline-end" />
-                </Link>
-              </Button>
               <Button
                 asChild
                 variant="secondary"
                 size="lg"
-                className="bg-card/85 px-6 backdrop-blur-sm hover:bg-card"
+                className="h-12 bg-card/85 px-8 text-base backdrop-blur-sm hover:bg-card rounded-full"
               >
                 <a href="#daftar-surat">Jelajahi 114 Surat</a>
               </Button>
